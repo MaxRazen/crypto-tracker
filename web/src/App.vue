@@ -14,6 +14,12 @@
                 Rules
               </button>
               <button
+                :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'strategy' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
+                @click="currentView = 'strategy'"
+              >
+                Strategy
+              </button>
+              <button
                 :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'internal-orders' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
                 @click="currentView = 'internal-orders'"
               >
@@ -55,6 +61,7 @@
       <main class="py-6 pb-24 sm:pb-6 flex-1">
         <div class="w-full max-w-6xl mx-auto px-4 sm:px-6">
           <RulesView v-if="currentView === 'rules'" />
+          <StrategyView v-if="currentView === 'strategy'" />
           <ExchangeOrdersView v-if="currentView === 'exchange-orders'" />
           <InternalOrdersView v-if="currentView === 'internal-orders'" />
           <ToolsView v-if="currentView === 'tools'" />
@@ -85,18 +92,20 @@ import { ref, computed, onMounted } from 'vue';
 import { api } from './api/api';
 import LoginView from './Login/LoginView.vue';
 import RulesView from './Rules/RulesView.vue';
+import StrategyView from './Strategy/StrategyView.vue';
 import ExchangeOrdersView from './Orders/ExchangeOrdersView.vue';
 import InternalOrdersView from './Orders/InternalOrdersView.vue';
 import ToolsView from './Tools/ToolsView.vue';
 import AccountView from './Account/AccountView.vue';
 
-type Page = 'rules' | 'exchange-orders' | 'internal-orders' | 'account' | 'tools';
+type Page = 'rules' | 'strategy' | 'exchange-orders' | 'internal-orders' | 'account' | 'tools';
 
 const authenticated = ref(false);
 const currentView = ref<Page>('rules');
 
 const mobileNav = [
   { view: 'rules' as const, shortcut: 'R', label: 'Rules' },
+  { view: 'strategy' as const, shortcut: 'S', label: 'Strategy' },
   { view: 'internal-orders' as const, shortcut: 'O', label: 'Orders' },
   { view: 'exchange-orders' as const, shortcut: 'EO', label: 'ExOrders' },
   { view: 'account' as const, shortcut: 'A', label: 'Account' },

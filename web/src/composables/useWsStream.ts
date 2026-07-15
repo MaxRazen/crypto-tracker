@@ -1,4 +1,5 @@
 import { ref, reactive, readonly } from 'vue';
+import type { StrategySignal, StrategySnapshot } from '../Strategy/strategy.types';
 
 export type WsStatus = 'connecting' | 'open' | 'closed' | 'error';
 
@@ -27,6 +28,8 @@ export interface WsRuleTriggered {
 export type WsMessageMap = {
   market_update: WsMarketUpdate;
   rule_triggered: WsRuleTriggered;
+  strategy_update: StrategySnapshot;
+  strategy_signal: StrategySignal;
 };
 
 type Handler<T> = (data: T) => void;

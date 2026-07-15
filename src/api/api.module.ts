@@ -14,6 +14,8 @@ import { PositionEntity } from '../order/entities/position.entity';
 import { ApiAccountService } from './account/api.account.service';
 import { ApiAccountController } from './account/api.account.controller';
 import { ApiWsGateway } from './ws/api.ws.gateway';
+import { ApiStrategyController } from './strategy/api.strategy.controller';
+import { StrategyModule } from '../strategy/strategy.module';
 
 @Module({
   imports: [
@@ -21,8 +23,14 @@ import { ApiWsGateway } from './ws/api.ws.gateway';
     ExchangeModule,
     RuleModule,
     AuthModule,
+    StrategyModule,
   ],
-  controllers: [ApiOrderController, ApiRulesController, ApiAccountController],
+  controllers: [
+    ApiOrderController,
+    ApiRulesController,
+    ApiAccountController,
+    ApiStrategyController,
+  ],
   providers: [
     ApiOrdersService,
     ApiRulesService,

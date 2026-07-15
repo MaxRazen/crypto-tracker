@@ -93,6 +93,12 @@ export class ApiWsGateway implements OnModuleInit, OnModuleDestroy {
       this.eventService.onRuleTriggered$.subscribe((data) =>
         this.broadcast({ type: 'rule_triggered', data }),
       ),
+      this.eventService.onStrategyUpdate$.subscribe((data) =>
+        this.broadcast({ type: 'strategy_update', data }),
+      ),
+      this.eventService.onStrategySignal$.subscribe((data) =>
+        this.broadcast({ type: 'strategy_signal', data }),
+      ),
     );
   }
 

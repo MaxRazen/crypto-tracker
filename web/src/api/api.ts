@@ -8,6 +8,12 @@ import type {
   ListInternalOrdersResponseDto,
   UpdateRuleDto,
 } from './gen/types.gen';
+import type {
+  CreateStrategyPayload,
+  StrategyParams,
+  StrategySnapshot,
+  UpdateStrategyPayload,
+} from '../Strategy/strategy.types';
 
 const TOKEN_KEY = 'access_token';
 
@@ -100,6 +106,24 @@ export const api = {
     },
     delete(uid: string): Promise<void> {
       return request(`/api/rules/${uid}`, { method: 'DELETE' });
+    },
+  },
+
+  strategy: {
+    list(): Promise<StrategySnapshot[]> {
+      return request('/api/strategy');
+    },
+    defaults(): Promise<StrategyParams> {
+      return request('/api/strategy/defaults');
+    },
+    create(payload: CreateStrategyPayload): Promise<StrategySnapshot> {
+      return request('/api/strategy', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    update(pair: string, payload: UpdateStrategyPayload): Promise<StrategySnapshot> {
+      return request(`/api/strategy/${pair}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    },
+    delete(pair: string): Promise<void> {
+      return request(`/api/strategy/${pair}`, { method: 'DELETE' });
     },
   },
 };

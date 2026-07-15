@@ -6,6 +6,8 @@ import {
   RuleActivationEvent,
   NotificationActionEvent,
   MarketUpdateEvent,
+  StrategyUpdateEvent,
+  StrategySignalEvent,
 } from './event.types';
 
 /**
@@ -22,6 +24,8 @@ export class EventService implements OnModuleDestroy {
   private readonly ruleActivation$ = new Subject<RuleActivationEvent>();
   private readonly notificationAction$ = new Subject<NotificationActionEvent>();
   private readonly marketUpdate$ = new Subject<MarketUpdateEvent>();
+  private readonly strategyUpdate$ = new Subject<StrategyUpdateEvent>();
+  private readonly strategySignal$ = new Subject<StrategySignalEvent>();
 
   onModuleDestroy() {
     this.ruleTriggered$.complete();
@@ -29,6 +33,8 @@ export class EventService implements OnModuleDestroy {
     this.ruleActivation$.complete();
     this.notificationAction$.complete();
     this.marketUpdate$.complete();
+    this.strategyUpdate$.complete();
+    this.strategySignal$.complete();
   }
 
   // ─── emit (called by producers) ─────────────────────────
@@ -53,6 +59,14 @@ export class EventService implements OnModuleDestroy {
     this.marketUpdate$.next(event);
   }
 
+  emitStrategyUpdate(event: StrategyUpdateEvent): void {
+    this.strategyUpdate$.next(event);
+  }
+
+  emitStrategySignal(event: StrategySignalEvent): void {
+    this.strategySignal$.next(event);
+  }
+
   // ─── observe (consumed by subscribers) ──────────────────
 
   get onRuleTriggered$(): Observable<RuleTriggeredEvent> {
@@ -73,5 +87,13 @@ export class EventService implements OnModuleDestroy {
 
   get onMarketUpdate$(): Observable<MarketUpdateEvent> {
     return this.marketUpdate$.asObservable();
+  }
+
+  get onStrategyUpdate$(): Observable<StrategyUpdateEvent> {
+    return this.strategyUpdate$.asObservable();
+  }
+
+  get onStrategySignal$(): Observable<StrategySignalEvent> {
+    return this.strategySignal$.asObservable();
   }
 }
