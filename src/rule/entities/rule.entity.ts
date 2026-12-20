@@ -36,6 +36,15 @@ export class RuleEntity {
   @Column('json', { default: '[]' })
   deadlines: string;
 
+  @Column({ type: 'text', default: 'manual' })
+  source: 'manual' | 'agent';
+
+  @Column({ type: 'boolean', default: false })
+  locked: boolean;
+
+  @Column({ type: 'text', nullable: true })
+  note?: string;
+
   @CreateDateColumn()
   createdAt: Date;
 

@@ -238,6 +238,8 @@ export class ApiOrdersService {
           submittedAt: o.submittedAt,
           completedAt: o.completedAt,
           errorMessage: o.errorMessage,
+          source: o.source,
+          notional: o.notional,
         }),
       ),
       positions: positions.map(

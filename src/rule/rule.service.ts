@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Subject, Observable } from 'rxjs';
 import { RuleRepository } from './rule.repository';
-import { Rule } from './rule.types';
+import { Rule, isRuleActivationAction } from './rule.types';
+import { validateRule } from './rule.validator';
 
 @Injectable()
 export class RuleService {
@@ -30,13 +31,26 @@ export class RuleService {
     return await this.ruleRepository.findOne(uid);
   }
 
+  /** Shape checks plus: activate/deactivate targets must exist. Empty = valid. */
+  async validate(rule: Partial<Rule>): Promise<string[]> {
+    const errors = validateRule(rule);
+    if (errors.length) return errors;
+    for (const action of rule.actions) {
+      const target = isRuleActivationAction(action) && action.context.ruleUid;
+      if (target && target !== rule.uid && !(await this.getRule(target))) {
+        errors.push(`${action.type} target rule "${target}" does not exist`);
+      }
+    }
+    return errors;
+  }
+
   async saveRule(rule: Rule): Promise<void> {
     await this.ruleRepository.save(rule);
     this.notifyRulesChanged();
   }
 
   async updateRule(uid: string, rule: Partial<Rule>): Promise<void> {
-    await this.ruleRepository.update(uid, rule as Rule);
+    await this.ruleRepository.update(uid, rule);
     this.notifyRulesChanged();
   }
 

@@ -1,24 +1,353 @@
-import { Test, TestingModule } from '@nestjs/testing';
+// Must be set before AppModule is imported: config is read at module load
+process.env.MODE = 'idle';
+process.env.DB_URL = ':memory:';
+process.env.JWT_SECRET = 'e2e-secret';
+// admin / e2e-password, from `yarn auth:hash admin`
+process.env.WEB_AUTH =
+  'admin:cf248955ba3c9e7096e3ddd8fe0c8a43:4c64d02726c3965ac18025d4deff555bb86b277ed932fcdd2469238e9574fe1a';
+process.env.BINANCE_API_KEY = 'x';
+process.env.BINANCE_API_SECRET = 'x';
+process.env.AGENT_ENABLED = 'true';
+process.env.AGENT_PAIRS = 'SOL-USDT';
+process.env.AGENT_MAX_ORDER_NOTIONAL = '100';
+
+import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AppModule } from './../src/app.module';
+import { ExchangeService } from './../src/exchange/exchange.service';
 
-describe('AppController (e2e)', () => {
+const fakeExchange = {
+  loadMarkets: async () => ({}),
+  markets: { 'SOL/USDT': { limits: { amount: { min: 0.01, max: 1000 } } } },
+  amountToPrecision: (_symbol: string, amount: number) => String(amount),
+  parseTimeframe: () => 3600,
+  fetchTicker: async () => ({ last: 100, percentage: 1 }),
+  fetchOHLCV: async () =>
+    Array.from({ length: 60 }, (_, i) => [i * 3_600_000, 100, 101, 99, 100, 5]),
+};
+const exchangeService = {
+  registerExchange: () => undefined,
+  market: fakeExchange,
+  getExchange: () => fakeExchange,
+  getTicker: fakeExchange.fetchTicker,
+  getBalance: async () => ({
+    USDT: { free: 1000, used: 0, total: 1000 },
+    SOL: { free: 5, used: 0, total: 5 },
+  }),
+};
+
+const rule = (overrides: Record<string, unknown> = {}) => ({
+  uid: 'r1',
+  pair: 'SOL-USDT',
+  activators: [{ type: 'price', side: 'lte', value: '90', timeframe: '1h' }],
+  actions: [{ type: 'notification', context: { channel: 'telegram' } }],
+  ...overrides,
+});
+
+describe('App (e2e)', () => {
   let app: INestApplication;
+  let http: ReturnType<typeof request>;
+  let webToken: string;
+  let rpcId = 0;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+  const web = (method: 'get' | 'post' | 'patch' | 'delete', url: string) =>
+    http[method](url).set('Authorization', `Bearer ${webToken}`);
+
+  const mintToken = async (scopes: string[]) =>
+    (
+      await web('post', '/api/auth/agent-tokens')
+        .send({ name: 'e2e', scopes })
+        .expect(201)
+    ).body as { token: string; jti: string };
+
+  const rpc = (token: string, method: string, params?: unknown) =>
+    http
+      .post('/mcp')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ jsonrpc: '2.0', id: ++rpcId, method, params });
+
+  /** Calls a tool and returns { isError, data } with the JSON payload parsed. */
+  const tool = async (token: string, name: string, args: unknown = {}) => {
+    const res = await rpc(token, 'tools/call', {
+      name,
+      arguments: args,
+    }).expect(200);
+    const text: string = res.body.result.content[0].text;
+    return {
+      isError: !!res.body.result.isError,
+      data: res.body.result.isError ? text : JSON.parse(text),
+    };
+  };
+
+  beforeAll(async () => {
+    const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
-
+    })
+      .overrideProvider(ExchangeService)
+      .useValue(exchangeService)
+      .compile();
     app = moduleFixture.createNestApplication();
     await app.init();
+    http = request(app.getHttpServer());
+
+    const login = await http
+      .post('/api/auth/login')
+      .send({ username: 'admin', password: 'e2e-password' })
+      .expect(200);
+    webToken = login.body.access_token;
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  afterAll(() => app.close());
+
+  it('rejects every /api route without a token', async () => {
+    const routes: { path: string; method: string }[] = app
+      .getHttpAdapter()
+      .getInstance()
+      ._router.stack.filter((layer: any) =>
+        layer.route?.path.startsWith('/api'),
+      )
+      .flatMap((layer: any) =>
+        Object.keys(layer.route.methods).map((method) => ({
+          path: layer.route.path,
+          method,
+        })),
+      )
+      .filter((r: any) => r.path !== '/api/auth/login');
+
+    expect(routes.length).toBeGreaterThan(15);
+    for (const { path, method } of routes) {
+      const res = await http[method](path.replace(/:\w+/g, 'x'));
+      expect([path, method, res.status]).toEqual([path, method, 401]);
+    }
+  });
+
+  it('validates rules over REST and updates them partially', async () => {
+    await web('post', '/api/rules')
+      .send(
+        rule({
+          uid: 'bad',
+          market: 'binance',
+          activators: [{ type: 'price', side: 'lte', value: '1' }],
+        }),
+      )
+      .expect(400);
+
+    await web('post', '/api/rules')
+      .send(rule({ uid: 'human', market: 'binance', locked: true }))
+      .expect(201);
+    // The WebUI sends only { active } to toggle a rule
+    await web('patch', '/api/rules/human')
+      .send({ active: true, status: 'echoed' })
+      .expect(200);
+
+    const saved = (await web('get', '/api/rules/human').expect(200)).body;
+    expect(saved).toMatchObject({
+      active: true,
+      locked: true,
+      source: 'manual',
+    });
+    expect(saved.activators).toHaveLength(1);
+    await web('patch', '/api/rules/human').send({ active: false }).expect(200);
+  });
+
+  it('keeps web and agent tokens apart', async () => {
+    const { token } = await mintToken(['read']);
+
+    await http
+      .get('/api/rules')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(401);
+    await rpc(webToken, 'tools/list').expect(401);
+    await http
+      .post('/mcp')
+      .send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+      .expect(401);
+    await http.get('/mcp').expect(405);
+  });
+
+  it('speaks MCP and lists only the tools the token is scoped for', async () => {
+    const { token } = await mintToken(['read']);
+
+    const init = await rpc(token, 'initialize', {
+      protocolVersion: '2025-06-18',
+    }).expect(200);
+    expect(init.body.result).toMatchObject({
+      protocolVersion: '2025-06-18',
+      capabilities: { tools: {} },
+    });
+    await http
+      .post('/mcp')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ jsonrpc: '2.0', method: 'notifications/initialized' })
+      .expect(202);
+
+    const names = (
+      await rpc(token, 'tools/list').expect(200)
+    ).body.result.tools.map((t: any) => t.name);
+    expect(names).toContain('get_overview');
+    expect(names).toContain('write_journal');
+    expect(names).not.toContain('create_rule');
+    expect(names).not.toContain('place_order');
+
+    const denied = await rpc(token, 'tools/call', {
+      name: 'place_order',
+      arguments: {},
+    });
+    expect(denied.body.error.code).toBe(-32602);
+    expect((await rpc(token, 'nope')).body.error.code).toBe(-32601);
+  });
+
+  it('lets a full-scope agent work within the limits, and logs it', async () => {
+    const { token, jti } = await mintToken([
+      'read',
+      'rules:write',
+      'orders:write',
+    ]);
+    const reason = 'e2e';
+
+    // Rules
+    expect(
+      (await tool(token, 'validate_rule', { rule: rule() })).data,
+    ).toMatchObject({
+      valid: true,
+      wouldTriggerNow: false,
+    });
+    expect((await tool(token, 'create_rule', { rule: rule() })).data).toContain(
+      'reason',
+    );
+    const created = await tool(token, 'create_rule', { rule: rule(), reason });
+    expect(created.data).toMatchObject({
+      uid: 'r1',
+      source: 'agent',
+      active: false,
+    });
+
+    const offList = await tool(token, 'create_rule', {
+      rule: rule({ uid: 'r2', pair: 'BTC-USDT' }),
+      reason,
+    });
+    expect(offList).toMatchObject({ isError: true });
+    expect(offList.data).toContain('allowlist');
+
+    const armsHuman = await tool(token, 'create_rule', {
+      rule: rule({
+        uid: 'r3',
+        actions: [{ type: 'activate', context: { ruleUid: 'human' } }],
+      }),
+      reason,
+    });
+    expect(armsHuman.data).toContain('locked');
+
+    const stale = await tool(token, 'update_rule', {
+      uid: 'r1',
+      updatedAt: '2000-01-01T00:00:00Z',
+      patch: { note: 'x' },
+      reason,
+    });
+    expect(stale.data).toContain('changed since you read it');
+    const updated = await tool(token, 'update_rule', {
+      uid: 'r1',
+      updatedAt: created.data.updatedAt,
+      patch: { note: 'watching' },
+      reason,
+    });
+    expect(updated.data.after).toMatchObject({
+      note: 'watching',
+      pair: 'SOL-USDT',
+    });
+    expect(updated.data.after.activators).toHaveLength(1);
+
+    for (const name of ['set_rule_active', 'delete_rule']) {
+      const res = await tool(token, name, {
+        uid: 'human',
+        active: true,
+        reason,
+      });
+      expect(res.data).toContain('locked');
+    }
+    expect(
+      (await tool(token, 'delete_rule', { uid: 'r1', reason })).isError,
+    ).toBe(false);
+
+    // Market data
+    const snapshot = await tool(token, 'get_market_snapshot', {
+      pairs: ['SOL-USDT'],
+      indicators: [{ type: 'sma(10)', timeframe: '1h' }],
+    });
+    expect(snapshot.data[0]).toMatchObject({
+      last: 100,
+      indicators: { 'sma(10)@1h': 100 },
+    });
+    expect(
+      (
+        await tool(token, 'get_candles', {
+          pair: 'SOL-USDT',
+          timeframe: '1h',
+          limit: 5,
+        })
+      ).data.candles,
+    ).toHaveLength(5);
+
+    // Orders: nothing is placed outside live mode, but the limits already answer
+    const order = {
+      pair: 'SOL-USDT',
+      side: 'buy',
+      type: 'market',
+      quantity: { type: 'fixed', value: '0.5' },
+    };
+    expect((await tool(token, 'preview_order', order)).data).toMatchObject({
+      notional: 50,
+    });
+    const placed = await tool(token, 'place_order', {
+      ...order,
+      clientOrderId: 'o1',
+      reason,
+    });
+    expect(placed.data).toMatchObject({
+      dryRun: true,
+      mode: 'idle',
+      notional: 50,
+    });
+    expect(placed.data.denied).toBeUndefined();
+    const tooBig = await tool(token, 'place_order', {
+      ...order,
+      quantity: { type: 'fixed', value: '2' },
+      clientOrderId: 'o2',
+      reason,
+    });
+    expect(tooBig.data.denied).toContain('per-order limit');
+    expect(
+      (
+        await tool(token, 'place_order', {
+          ...order,
+          type: 'limit',
+          clientOrderId: 'o3',
+          reason,
+        })
+      ).data,
+    ).toContain('price');
+
+    // Memory
+    await tool(token, 'write_journal', { note: 'revisit SOL' });
+    const overview = (await tool(token, 'get_overview')).data;
+    expect(overview).toMatchObject({ mode: 'idle', ordersAreDryRun: true });
+    expect(overview.limits).toMatchObject({
+      enabled: true,
+      maxOrderNotional: 100,
+      remaining24h: 300,
+    });
+    expect(overview.journal[0].data.note).toBe('revisit SOL');
+    const actions = (
+      await tool(token, 'get_activity', { kinds: ['agent_action'] })
+    ).data;
+    expect(actions.map((a: any) => a.data.outcome)).toEqual(
+      expect.arrayContaining(['ok', 'denied', 'error']),
+    );
+    expect(actions.every((a: any) => a.actor === 'e2e')).toBe(true);
+
+    // Revocation is immediate
+    await web('delete', `/api/auth/agent-tokens/${jti}`).expect(204);
+    await rpc(token, 'ping').expect(401);
   });
 });

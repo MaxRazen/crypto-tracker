@@ -69,6 +69,12 @@
             Active
           </label>
         </div>
+        <div class="flex flex-col gap-1">
+          <label class="flex items-center gap-2 text-sm font-medium text-secondary">
+            <Toggle v-model="form.locked" />
+            Locked (the AI agent cannot change or delete it)
+          </label>
+        </div>
       </div>
 
       <div class="flex flex-col gap-1 mt-4">
@@ -131,6 +137,7 @@ const form = ref({
   pair: '',
   market: 'binance',
   fetchType: 'ticker',
+  locked: false,
   activators: [] as Record<string, unknown>[],
   actions: [] as RuleActionDto[],
 });
@@ -148,6 +155,7 @@ watch(
         pair: r.pair as string,
         market: r.market as string,
         fetchType: r.fetchType as string,
+        locked: (r.locked as boolean) ?? false,
         activators: Array.isArray(r.activators) ? r.activators : [],
         actions: Array.isArray(r.actions) ? r.actions : [],
       };
@@ -158,6 +166,7 @@ watch(
         pair: 'SOL-USDT',
         market: 'binance',
         fetchType: 'ticker',
+        locked: false,
         activators: [{ type: 'price', side: 'lte', value: '', timeframe: '5m' }],
         actions: [{ type: 'notification', context: { channel: 'telegram' } }],
       };

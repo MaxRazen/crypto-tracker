@@ -1,31 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import talib from 'talib';
-import { Candle, ParsedIndicator } from './data-provider.types';
+import { Candle, ParsedIndicator, TALIB_NAME_MAP } from './data-provider.types';
 
 /**
  * IndicatorService calculates technical indicators from candle data
  * using TA-Lib (native C++ bindings).
  *
  * To add a new indicator:
- *   1. Add an entry to TALIB_NAME_MAP.
+ *   1. Add an entry to TALIB_NAME_MAP (data-provider.types.ts).
  *   2. If the indicator needs custom params, extend executeTalib().
  */
 @Injectable()
 export class IndicatorService {
   private readonly logger = new Logger(IndicatorService.name);
-
-  /** Maps our lowercase indicator names to TA-Lib function names. */
-  private readonly TALIB_NAME_MAP: Record<string, string> = {
-    sma: 'SMA',
-    ma: 'SMA',
-    ema: 'EMA',
-    rsi: 'RSI',
-    wma: 'WMA',
-    dema: 'DEMA',
-    tema: 'TEMA',
-    trima: 'TRIMA',
-    kama: 'KAMA',
-  };
 
   /**
    * Parse an activator type string into a structured indicator descriptor.
@@ -72,7 +59,7 @@ export class IndicatorService {
     const { name, params } = this.parseActivatorType(type);
     if (name === 'price') return null;
 
-    const talibName = this.TALIB_NAME_MAP[name];
+    const talibName = TALIB_NAME_MAP[name];
     if (!talibName) {
       this.logger.warn(`Unknown indicator: ${name}`);
       return null;

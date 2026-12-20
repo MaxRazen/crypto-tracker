@@ -505,6 +505,7 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
       type: 'market',
       quantity: { type: 'fixed', value: String(quantity) },
       actionId: `strategy-${config.pair}-${signalType}-${timestamp}`,
+      source: 'strategy',
     });
 
     return this.modeConfig.isLiveMode;

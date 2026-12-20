@@ -16,6 +16,7 @@ export class ListInternalOrdersDto {
     type: Number,
     example: 1700000000000,
   })
+  @IsOptional()
   @IsNumber()
   @Type(() => Number)
   since?: number;
@@ -24,6 +25,7 @@ export class ListInternalOrdersDto {
     description: 'Filter orders placed on or before this timestamp (ms)',
     type: Number,
   })
+  @IsOptional()
   @IsNumber()
   @Type(() => Number)
   until?: number;

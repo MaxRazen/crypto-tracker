@@ -74,6 +74,14 @@ export class InternalOrderDto {
     example: 'Insufficient balance',
   })
   errorMessage?: string;
+
+  @ApiPropertyOptional({ enum: ['manual', 'rule', 'strategy', 'agent'] })
+  source?: string;
+
+  @ApiPropertyOptional({
+    description: 'quantity × price in quote currency, once submitted',
+  })
+  notional?: number;
 }
 
 export class InternalPositionDto {

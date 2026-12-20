@@ -304,21 +304,22 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
 import { api } from '../api/api';
-import type { ListExchangeOrdersDto, ListExchangeOrdersResponseDto } from '../api/gen/types.gen';
+import type { ListExchangeOrdersResponseDto } from '../api/gen/types.gen';
 import { PAIRS } from '../constants';
 
-function toTimestamp(date: Date): number {
-  return Math.trunc(date.getTime() / 1000);
+function toDateString(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 const now = new Date();
 const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-const filters = reactive<ListExchangeOrdersDto>({
+const filters = reactive({
   exchange: 'binance',
   pair: '',
-  since: toTimestamp(sevenDaysAgo),
-  until: toTimestamp(now),
+  since: toDateString(sevenDaysAgo),
+  until: toDateString(now),
   computePerformance: true,
 });
 
@@ -331,7 +332,13 @@ async function fetchOrders() {
   loading.value = true;
   error.value = '';
   try {
-    result.value = await api.orders.exchangeOrdersList({ ...filters });
+    // <input type="date"> yields YYYY-MM-DD; the API wants ms timestamps
+    result.value = await api.orders.exchangeOrdersList({
+      ...filters,
+      // no 'Z': local time, so the range covers the user's own calendar days
+      since: filters.since ? new Date(`${filters.since}T00:00:00`).getTime() : undefined,
+      until: filters.until ? new Date(`${filters.until}T23:59:59.999`).getTime() : undefined,
+    });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Failed to fetch orders';
     if (msg === 'UNAUTHORIZED') {

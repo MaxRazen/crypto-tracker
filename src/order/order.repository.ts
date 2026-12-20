@@ -10,6 +10,7 @@ export interface OrderFilters {
   status?: Order['status'] | Order['status'][];
   pair?: string;
   ruleId?: string;
+  source?: Order['source'];
 }
 
 @Injectable()
@@ -32,6 +33,8 @@ export class OrderRepository {
 
     if (filters.pair) where.pair = filters.pair;
 
+    if (filters.source) where.source = filters.source;
+
     if (filters.ruleId) where.actionId = Like(`${filters.ruleId}-%`);
 
     if (filters.status) {
@@ -46,6 +49,11 @@ export class OrderRepository {
 
     const entities = await this.repository.find({ where });
     return entities.map((entity) => this.entityToOrder(entity));
+  }
+
+  async findByUid(uid: string): Promise<Order | null> {
+    const entity = await this.repository.findOne({ where: { uid } });
+    return entity ? this.entityToOrder(entity) : null;
   }
 
   async findActiveByActionId(actionId: string): Promise<Order | null> {
@@ -81,6 +89,8 @@ export class OrderRepository {
     entity.actionId = order.actionId;
     entity.filledQuantity = order.filledQuantity;
     entity.completedAt = order.completedAt;
+    entity.source = order.source || 'rule';
+    entity.notional = order.notional;
     return entity;
   }
 
@@ -100,6 +110,8 @@ export class OrderRepository {
       actionId: entity.actionId,
       filledQuantity: entity.filledQuantity,
       completedAt: entity.completedAt,
+      source: entity.source,
+      notional: entity.notional,
     };
   }
 }

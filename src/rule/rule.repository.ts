@@ -35,26 +35,35 @@ export class RuleRepository {
   }
 
   async update(uid: string, rule: Partial<Rule>): Promise<void> {
-    const entityData = this.ruleToEntity(rule as Rule);
-    await this.repository.update({ uid }, entityData);
+    await this.repository.update({ uid }, this.ruleToEntity(rule));
   }
 
   async delete(uid: string): Promise<void> {
     await this.repository.delete({ uid });
   }
 
-  private ruleToEntity(rule: Rule): Partial<RuleEntity> {
-    return {
-      uid: rule.uid,
-      active: rule.active,
-      pair: rule.pair,
-      market: rule.market,
-      fetchType: rule.fetchType,
-      activators: rule.activators,
-      actions: rule.actions,
-      activatedAt: rule.activatedAt,
-      deadlines: JSON.stringify(rule.deadlines || []),
-    };
+  /** Maps only the fields that are set, so a partial update leaves the rest alone */
+  private ruleToEntity(rule: Partial<Rule>): Partial<RuleEntity> {
+    const entity: Partial<RuleEntity> = {};
+    for (const key of [
+      'uid',
+      'active',
+      'pair',
+      'market',
+      'fetchType',
+      'activators',
+      'actions',
+      'activatedAt',
+      'source',
+      'locked',
+      'note',
+    ] as const) {
+      if (rule[key] !== undefined) (entity as any)[key] = rule[key];
+    }
+    if (rule.deadlines !== undefined) {
+      entity.deadlines = JSON.stringify(rule.deadlines);
+    }
+    return entity;
   }
 
   private entityToRule(entity: RuleEntity): Rule {
@@ -71,6 +80,10 @@ export class RuleRepository {
         typeof entity.deadlines === 'string'
           ? JSON.parse(entity.deadlines)
           : [],
+      source: entity.source,
+      locked: entity.locked,
+      note: entity.note,
+      updatedAt: entity.updatedAt,
     };
   }
 }

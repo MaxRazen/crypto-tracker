@@ -19,6 +19,15 @@ import { ApiStrategyController } from './strategy/api.strategy.controller';
 import { StrategyModule } from '../strategy/strategy.module';
 import { ApiMaWatcherController } from './ma-watcher/api.ma-watcher.controller';
 import { MaWatcherModule } from '../ma-watcher/ma-watcher.module';
+import { ConfigModule } from '@nestjs/config';
+import modeConfig from '../config/mode.config';
+import { OrderModule } from '../order/order.module';
+import { DataProviderModule } from '../data-provider/data-provider.module';
+import { NotificationModule } from '../notification/notification.module';
+import { McpController } from './mcp/mcp.controller';
+import { ApiActivityController } from './activity/api.activity.controller';
+import { McpService } from './mcp/mcp.service';
+import { MarketQueryService } from './mcp/market-query.service';
 
 @Module({
   imports: [
@@ -28,6 +37,10 @@ import { MaWatcherModule } from '../ma-watcher/ma-watcher.module';
     AuthModule,
     StrategyModule,
     MaWatcherModule,
+    ConfigModule.forFeature(modeConfig),
+    OrderModule,
+    DataProviderModule,
+    NotificationModule,
   ],
   controllers: [
     ApiOrderController,
@@ -36,6 +49,8 @@ import { MaWatcherModule } from '../ma-watcher/ma-watcher.module';
     ApiStrategyController,
     ApiMaWatcherController,
     ApiCandlesController,
+    McpController,
+    ApiActivityController,
   ],
   providers: [
     ApiOrdersService,
@@ -44,6 +59,8 @@ import { MaWatcherModule } from '../ma-watcher/ma-watcher.module';
     OrderRepository,
     PositionRepository,
     ApiWsGateway,
+    McpService,
+    MarketQueryService,
   ],
 })
 export class ApiModule {}

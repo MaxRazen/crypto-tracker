@@ -24,6 +24,11 @@ import { MaWatcherModule } from './ma-watcher/ma-watcher.module';
 import { NotificationModule } from './notification/notification.module';
 import { EventModule } from './event/event.module';
 import storageConfig from './config/storage.config';
+import { APP_PIPE } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import { ActivityModule } from './activity/activity.module';
+import { ActivityEntity } from './activity/activity.entity';
+import { AgentTokenEntity } from './auth/agent-token.entity';
 
 @Module({
   imports: [
@@ -43,6 +48,8 @@ import storageConfig from './config/storage.config';
           PositionEntity,
           StrategyEntity,
           MaWatcherEntity,
+          ActivityEntity,
+          AgentTokenEntity,
         ],
         synchronize: true, // Set to false in production and use migrations
         logging: false,
@@ -62,11 +69,18 @@ import storageConfig from './config/storage.config';
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'web', 'dist'),
       serveRoot: '/',
-      exclude: ['/api/{*any}', '/auth/{*any}'],
+      exclude: ['/api/{*any}', '/auth/{*any}', '/mcp'],
     }),
     NotificationModule,
     EventModule,
+    ActivityModule,
   ],
   controllers: [AppController],
+  providers: [
+    {
+      provide: APP_PIPE,
+      useValue: new ValidationPipe({ whitelist: true, transform: true }),
+    },
+  ],
 })
 export class AppModule {}

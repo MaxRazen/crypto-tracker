@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Body,
+  Param,
   HttpCode,
   HttpStatus,
   UseGuards,
@@ -18,13 +19,18 @@ import { ListExchangeOrdersDto } from './dto/list-exchange-orders.dto';
 import { ListExchangeOrdersResponseDto } from './dto/list-exchange-orders.response.dto';
 import { ListInternalOrdersDto } from './dto/list-local-orders.dto';
 import { ListInternalOrdersResponseDto } from './dto/list-local-orders.response.dto';
+import { PlaceOrderDto } from './dto/place-order.dto';
+import { OrderService } from '../../order/order.service';
 
 @ApiTags('orders')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard)
 @Controller('api/orders')
 export class ApiOrderController {
-  constructor(private readonly apiOrdersService: ApiOrdersService) {}
+  constructor(
+    private readonly apiOrdersService: ApiOrdersService,
+    private readonly orderService: OrderService,
+  ) {}
 
   @Post('exchange/list')
   @HttpCode(HttpStatus.OK)
@@ -55,5 +61,23 @@ export class ApiOrderController {
   })
   async listInternalOrders(@Body() dto: ListInternalOrdersDto) {
     return this.apiOrdersService.listInternalOrders(dto);
+  }
+
+  @Post('place')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Place an order explicitly',
+    description:
+      'Returns the order (check status / errorMessage), or a dry-run preview outside live mode',
+  })
+  async place(@Body() dto: PlaceOrderDto) {
+    return this.orderService.placeManualOrder(dto, 'manual');
+  }
+
+  @Post(':uid/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel an open order on the exchange and locally' })
+  async cancel(@Param('uid') uid: string) {
+    return this.orderService.cancelOrder(uid);
   }
 }

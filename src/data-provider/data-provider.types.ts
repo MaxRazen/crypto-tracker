@@ -27,6 +27,38 @@ export interface ParsedIndicator {
   params: Record<string, number>;
 }
 
+/** Maps our lowercase indicator names to TA-Lib function names. */
+export const TALIB_NAME_MAP: Record<string, string> = {
+  sma: 'SMA',
+  ma: 'SMA',
+  ema: 'EMA',
+  rsi: 'RSI',
+  wma: 'WMA',
+  dema: 'DEMA',
+  tema: 'TEMA',
+  trima: 'TRIMA',
+  kama: 'KAMA',
+};
+
+/** Binance kline intervals. */
+export const TIMEFRAMES = [
+  '1m',
+  '3m',
+  '5m',
+  '15m',
+  '30m',
+  '1h',
+  '2h',
+  '4h',
+  '6h',
+  '8h',
+  '12h',
+  '1d',
+  '3d',
+  '1w',
+  '1M',
+];
+
 /**
  * Convert rule pair format to Binance WS symbol.
  * 'BTC-USDT' -> 'btcusdt'

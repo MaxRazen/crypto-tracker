@@ -5,7 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Quantity } from '../order.types';
+import { OrderSource, Quantity } from '../order.types';
 
 @Entity('orders')
 export class OrderEntity {
@@ -50,6 +50,12 @@ export class OrderEntity {
 
   @Column({ nullable: true, type: 'bigint' })
   completedAt?: number;
+
+  @Column({ type: 'text', default: 'rule' })
+  source: OrderSource;
+
+  @Column({ nullable: true, type: 'real' })
+  notional?: number;
 
   @CreateDateColumn()
   createdAt: Date;

@@ -68,4 +68,9 @@ export type Rule = {
   activators: RuleActivator[];
   actions: RuleAction[];
   deadlines: any[];
+  source?: 'manual' | 'agent';
+  /** Locked rules cannot be changed or deleted by the agent */
+  locked?: boolean;
+  note?: string;
+  updatedAt?: Date;
 };

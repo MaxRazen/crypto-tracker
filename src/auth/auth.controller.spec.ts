@@ -11,6 +11,7 @@ describe('AuthController', () => {
     new AuthController(
       new JwtService({ secret: 'test' }),
       new ConfigService({ auth: { webAuth: value, jwtExpiresIn: '1h' } }),
+      null, // agent tokens, not used by login
     ).login({ username, password });
 
   beforeAll(async () => {

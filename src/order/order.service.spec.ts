@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { OrderService } from './order.service';
+import { AgentPolicyService } from './agent-policy.service';
 import { OrderRepository } from './order.repository';
 import { ExchangeService } from '../exchange/exchange.service';
 import { PositionRepository } from './position.repository';
@@ -43,6 +44,7 @@ function buildCcxtOrder(overrides: Partial<any> = {}): any {
 const mockOrderRepository = {
   findActive: jest.fn(),
   findActiveByActionId: jest.fn(),
+  findByUid: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
 };
@@ -53,6 +55,8 @@ const mockExchangeService = {
   createLimitOrder: jest.fn(),
   getOrder: jest.fn(),
   getExchange: jest.fn(),
+  getTicker: jest.fn(),
+  cancelOrder: jest.fn(),
 };
 
 const mockPositionRepository = {
@@ -65,7 +69,10 @@ const mockPositionRepository = {
 const orderActionSubject = new Subject<OrderActionEvent>();
 const mockEventService = {
   onOrderAction$: orderActionSubject.asObservable(),
+  emitOrderStatus: jest.fn(),
 };
+
+const mockAgentPolicy = { checkOrder: jest.fn() };
 
 const liveModeConfig: ModeConfig = {
   isIdleMode: false,
@@ -104,6 +111,7 @@ async function buildModule(
       { provide: ExchangeService, useValue: mockExchangeService },
       { provide: PositionRepository, useValue: mockPositionRepository },
       { provide: EventService, useValue: mockEventService },
+      { provide: AgentPolicyService, useValue: mockAgentPolicy },
       { provide: orderConfig.KEY, useValue: mockOrderConfig },
       { provide: modeConfig.KEY, useValue: modeOverride },
     ],
@@ -610,6 +618,142 @@ describe('OrderService', () => {
       await service.orderProcessor();
 
       expect((service as any).orders).toHaveLength(0);
+    });
+  });
+
+  // ─── limits and explicit orders ─────────────────────────────────────────────
+
+  describe('limits', () => {
+    beforeEach(() => {
+      mockExchangeService.getBalance.mockResolvedValue({
+        USDT: { free: 5000, used: 0, total: 5000 },
+      });
+      mockExchangeService.getTicker.mockResolvedValue({ last: 100 });
+      setupMarketMock();
+      mockExchangeService.createLimitOrder.mockResolvedValue(buildCcxtOrder());
+      mockExchangeService.createMarketOrder.mockResolvedValue(buildCcxtOrder());
+    });
+
+    it('should fail a fixed buy whose notional exceeds ORDER_STAKE', async () => {
+      const order = await service.placeOrder(
+        buildOrder({ quantity: { type: 'fixed', value: '11' } }),
+      );
+
+      expect(order.status).toBe('failed');
+      expect(order.errorMessage).toContain('ORDER_STAKE');
+      expect(mockExchangeService.createLimitOrder).not.toHaveBeenCalled();
+    });
+
+    it('should apply agent limits to an order fired by an agent-authored rule', async () => {
+      mockAgentPolicy.checkOrder.mockResolvedValue('denied: over the limit');
+
+      orderActionSubject.next({
+        rule: { uid: 'r1', pair: 'SOL-USDT', source: 'agent' } as any,
+        action: {
+          type: 'buy',
+          context: {
+            type: 'market',
+            price: '0.01', // a lie: the exchange price must be used instead
+            quantity: { type: 'fixed', value: '2' },
+          },
+        },
+        price: 100,
+        timestamp: 1,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+
+      const [order, notional, last] = mockAgentPolicy.checkOrder.mock.calls[0];
+      expect(order.source).toBe('agent');
+      expect(notional).toBe(200);
+      expect(last).toBe(100);
+      expect(mockExchangeService.createMarketOrder).not.toHaveBeenCalled();
+      expect(mockOrderRepository.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'failed',
+          errorMessage: 'denied: over the limit',
+        }),
+      );
+    });
+
+    it('should not consult the agent policy for a human-authored rule', async () => {
+      await service.placeOrder(buildOrder());
+      expect(mockAgentPolicy.checkOrder).not.toHaveBeenCalled();
+      expect(mockExchangeService.createLimitOrder).toHaveBeenCalled();
+    });
+  });
+
+  describe('placeManualOrder / cancelOrder', () => {
+    const manual = {
+      clientOrderId: 'abc',
+      pair: 'SOL-USDT',
+      side: 'buy' as const,
+      type: 'limit' as const,
+      price: '100',
+      quantity: { type: 'fixed' as const, value: '1' },
+    };
+
+    beforeEach(() => {
+      mockOrderRepository.findByUid.mockResolvedValue(null);
+      mockExchangeService.getTicker.mockResolvedValue({ last: 100 });
+      mockExchangeService.getBalance.mockResolvedValue({
+        USDT: { free: 5000, used: 0, total: 5000 },
+      });
+      mockAgentPolicy.checkOrder.mockResolvedValue(null);
+      setupMarketMock();
+      mockExchangeService.createLimitOrder.mockResolvedValue(buildCcxtOrder());
+    });
+
+    it('should return the existing order for a repeated clientOrderId', async () => {
+      const existing = buildOrder({ uid: 'agent-abc', status: 'completed' });
+      mockOrderRepository.findByUid.mockResolvedValue(existing);
+
+      expect(await service.placeManualOrder(manual, 'agent')).toBe(existing);
+      expect(mockOrderRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('should place nothing outside live mode and say so', async () => {
+      await module.close();
+      module = await buildModule({
+        isIdleMode: false,
+        isPlaneMode: true,
+        isLiveMode: false,
+      });
+      service = module.get(OrderService);
+      await module.init();
+
+      const result: any = await service.placeManualOrder(manual, 'agent');
+
+      expect(result).toMatchObject({
+        dryRun: true,
+        mode: 'plane',
+        notional: 100,
+      });
+      expect(mockOrderRepository.create).not.toHaveBeenCalled();
+      expect(mockExchangeService.createLimitOrder).not.toHaveBeenCalled();
+    });
+
+    it('should cancel on the exchange and book a partial fill', async () => {
+      const order: any = await service.placeManualOrder(manual, 'manual');
+      expect(order.status).toBe('pending');
+      mockExchangeService.cancelOrder.mockResolvedValue(
+        buildCcxtOrder({ status: 'canceled', filled: 0.4 }),
+      );
+
+      const cancelled = await service.cancelOrder('manual-abc');
+
+      expect(mockExchangeService.cancelOrder).toHaveBeenCalledWith(
+        'binance',
+        'exchange-id-1',
+        'SOL/USDT',
+      );
+      expect(cancelled).toMatchObject({
+        status: 'cancelled',
+        filledQuantity: 0.4,
+      });
+      expect(mockPositionRepository.create).toHaveBeenCalled();
+      await expect(service.cancelOrder('manual-abc')).rejects.toThrow(
+        'No open order',
+      );
     });
   });
 });

@@ -80,4 +80,16 @@ export class CreateRuleDto {
   @IsOptional()
   @IsArray()
   deadlines?: any[];
+
+  @ApiPropertyOptional({
+    description: 'Locked rules cannot be changed or deleted by the AI agent',
+  })
+  @IsOptional()
+  @IsBoolean()
+  locked?: boolean;
+
+  @ApiPropertyOptional({ description: 'Free-text note' })
+  @IsOptional()
+  @IsString()
+  note?: string;
 }

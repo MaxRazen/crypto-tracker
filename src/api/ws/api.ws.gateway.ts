@@ -43,9 +43,7 @@ export class ApiWsGateway implements OnModuleInit, OnModuleDestroy {
       const url = new URL(req.url!, `http://${req.headers.host}`);
       let payload: JwtPayload;
       try {
-        payload = this.jwtService.verify<JwtPayload>(
-          url.searchParams.get('token')!,
-        );
+        payload = this.verifyWebToken(url.searchParams.get('token')!);
       } catch {
         // Token expired between verifyClient and here — a throw in this
         // listener would be an uncaught exception
@@ -87,11 +85,18 @@ export class ApiWsGateway implements OnModuleInit, OnModuleDestroy {
     if (!token) return done(false, 401, 'Missing token');
 
     try {
-      this.jwtService.verify(token);
+      this.verifyWebToken(token);
       done(true);
     } catch {
       done(false, 401, 'Invalid token');
     }
+  }
+
+  /** Agent tokens are for /mcp only */
+  private verifyWebToken(token: string): JwtPayload {
+    const payload = this.jwtService.verify<JwtPayload>(token);
+    if (payload.role === 'agent') throw new Error('Agent token');
+    return payload;
   }
 
   private subscribeToEvents() {

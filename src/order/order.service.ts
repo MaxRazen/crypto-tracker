@@ -2,10 +2,11 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   OnModuleInit,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { Order, Quantity } from './order.types';
+import { ManualOrder, Order, OrderSource, Quantity } from './order.types';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import orderConfig from './order.config';
 import modeConfig, { ModeConfig } from '../config/mode.config';
@@ -17,6 +18,15 @@ import { Order as CCXTOrder } from 'ccxt';
 import { Subscription } from 'rxjs';
 import { EventService } from '../event/event.service';
 import { OrderActionEvent } from '../event/event.types';
+import { AgentPolicyService } from './agent-policy.service';
+
+export type ResolvedOrder = {
+  price: number;
+  quantity: number;
+  notional: number;
+  /** Why the order must not be sent; absent when it is within every limit */
+  denied?: string;
+};
 
 @Injectable()
 export class OrderService implements OnModuleInit, OnModuleDestroy {
@@ -25,12 +35,14 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
   private eventSub: Subscription | null = null;
 
   private orders: Order[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
     private orderRepository: OrderRepository,
     private exchangeService: ExchangeService,
     private positionRepository: PositionRepository,
     private eventService: EventService,
+    private agentPolicy: AgentPolicyService,
 
     @Inject(orderConfig.KEY)
     private config: ConfigType<typeof orderConfig>,
@@ -70,10 +82,12 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       type: event.action.context.type,
       quantity: event.action.context.quantity,
       actionId: `${event.rule.uid}-${event.action.type}`,
+      // Rules the agent wrote or touched stay under the agent limits
+      source: event.rule.source === 'agent' ? 'agent' : 'rule',
     };
   }
 
-  async placeOrder(dto: Order) {
+  async placeOrder(dto: Order): Promise<Order | undefined> {
     if (!this.modeConfig.isLiveMode) {
       this.logger.log(
         `Order not placed (${this.modeConfig.isIdleMode ? 'idle' : 'plane'} mode): ${dto.side} ${dto.pair} @ ${dto.price}`,
@@ -100,6 +114,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     const order: Order = {
       ...dto,
+      source: dto.source ?? 'rule',
       status: 'new',
       placedAt: Date.now(),
     };
@@ -112,6 +127,86 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
     // Submit immediately; cron acts as recovery for orders persisted but not yet submitted
     await this.submitOrder(order);
+    return order;
+  }
+
+  private manualToOrder(dto: ManualOrder, source: OrderSource): Order {
+    return {
+      uid: `${source}-${dto.clientOrderId}`,
+      pair: dto.pair,
+      side: dto.side,
+      type: dto.type,
+      price: dto.price ?? '',
+      quantity: dto.quantity,
+      source,
+    };
+  }
+
+  /** Quantity, notional and the limit verdict, without placing anything. */
+  previewOrder(dto: ManualOrder, source: OrderSource): Promise<ResolvedOrder> {
+    return this.resolveOrder(this.manualToOrder(dto, source));
+  }
+
+  /**
+   * Places an order that does not come from a rule. Idempotent per
+   * clientOrderId. Outside live mode nothing is placed: the result is the
+   * preview, flagged as a dry run.
+   */
+  async placeManualOrder(dto: ManualOrder, source: OrderSource) {
+    const order = this.manualToOrder(dto, source);
+    const existing = await this.orderRepository.findByUid(order.uid);
+    if (existing) return existing;
+
+    if (!this.modeConfig.isLiveMode) {
+      return {
+        dryRun: true,
+        mode: this.modeConfig.isIdleMode ? 'idle' : 'plane',
+        ...(await this.resolveOrder(order)),
+      };
+    }
+    return (
+      (await this.placeOrder(order)) ??
+      (await this.orderRepository.findByUid(order.uid))
+    );
+  }
+
+  async cancelOrder(uid: string): Promise<Order> {
+    return this.serial(async () => {
+      const order = this.orders.find((o) => o.uid === uid);
+      if (!order) throw new NotFoundException(`No open order with uid ${uid}`);
+
+      if (order.externalUid) {
+        const cancelled = await this.exchangeService.cancelOrder(
+          this.DEFAULT_EXCHANGE_ID,
+          order.externalUid,
+          this.normalizeSymbol(order.pair),
+        );
+        if (cancelled?.filled > 0) {
+          // A partial fill before the cancel still changes the position
+          order.filledQuantity = cancelled.filled;
+          await this.handleOrderCompletion(order, cancelled);
+        }
+      }
+
+      order.status = 'cancelled';
+      order.completedAt = Date.now();
+      await this.save(order);
+      this.orders = this.orders.filter((o) => o.uid !== uid);
+      this.logger.log(`Order UID:${uid} cancelled`);
+      return order;
+    });
+  }
+
+  /** Submits and cancels run one at a time, so each limit check sees the order before it */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async save(order: Order): Promise<void> {
+    await this.orderRepository.update(order);
+    this.eventService.emitOrderStatus(order);
   }
 
   @Cron(CronExpression.EVERY_MINUTE, {
@@ -144,21 +239,27 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async submitOrder(order: Order) {
+  private submitOrder(order: Order) {
+    return this.serial(() => this.doSubmit(order));
+  }
+
+  private async doSubmit(order: Order) {
+    // Queued twice (placeOrder and the cron recovery) or cancelled meanwhile
+    if (order.status !== 'new') return;
+
     try {
       this.logger.log(`Submitting order UID:${order.uid}`);
 
-      const quantity = await this.calculateQuantity(order);
+      const { quantity, notional, denied } = await this.resolveOrder(order);
 
-      if (quantity <= 0) {
+      if (denied) {
         order.status = 'failed';
-        order.errorMessage = 'Insufficient balance';
-        await this.orderRepository.update(order);
-        this.logger.error(
-          `Order UID:${order.uid} failed: Insufficient balance`,
-        );
+        order.errorMessage = denied;
+        await this.save(order);
+        this.logger.error(`Order UID:${order.uid} failed: ${denied}`);
         return;
       }
+      order.notional = notional;
 
       const symbol = this.normalizeSymbol(order.pair);
       const side = order.side;
@@ -191,12 +292,12 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       order.status = 'pending';
       order.submittedAt = Date.now();
 
-      await this.orderRepository.update(order);
+      await this.save(order);
       this.logger.log(`Order UID:${order.uid} submitted to exchange`);
     } catch (error) {
       order.status = 'failed';
       order.errorMessage = error.message;
-      await this.orderRepository.update(order);
+      await this.save(order);
       this.logger.error(
         `Failed to submit order UID:${order.uid}: ${error.message}`,
         error.stack,
@@ -233,12 +334,12 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         order.completedAt = Date.now();
         order.filledQuantity = submittedOrder.filled;
         await this.handleOrderCompletion(order, submittedOrder);
-        await this.orderRepository.update(order);
+        await this.save(order);
         this.logger.log(`Order UID:${order.uid} completed`);
       } else if (isCancelled) {
         order.status = 'cancelled';
         order.completedAt = Date.now();
-        await this.orderRepository.update(order);
+        await this.save(order);
         this.logger.log(
           `Order UID:${order.uid} cancelled/rejected on exchange`,
         );
@@ -248,7 +349,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       ) {
         // Partial fill: track progress but keep pending
         order.filledQuantity = submittedOrder.filled;
-        await this.orderRepository.update(order);
+        await this.save(order);
         this.logger.log(
           `Order UID:${order.uid} partially filled: ${submittedOrder.filled}`,
         );
@@ -321,6 +422,51 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         error.stack,
       );
     }
+  }
+
+  /**
+   * Resolves price, quantity and notional and applies every cap. The single
+   * gate in front of the exchange: submit, preview and dry run all use it.
+   */
+  private async resolveOrder(order: Order): Promise<ResolvedOrder> {
+    const isAgent = order.source === 'agent';
+    let lastPrice: number | undefined;
+
+    // Agent orders are priced off the exchange, never off what the agent sent
+    if (isAgent || !(parseFloat(order.price) > 0)) {
+      const ticker = await this.exchangeService.getTicker(
+        this.DEFAULT_EXCHANGE_ID,
+        this.normalizeSymbol(order.pair),
+      );
+      lastPrice = ticker.last;
+      if (order.type === 'market') order.price = String(lastPrice);
+    }
+
+    const price = parseFloat(order.price);
+    const quantity = await this.calculateQuantity(order);
+    const notional = quantity * price;
+
+    let denied: string | undefined;
+    if (!(quantity > 0)) {
+      denied = 'Insufficient balance';
+    } else if (isAgent) {
+      denied =
+        (await this.agentPolicy.checkOrder(order, notional, lastPrice)) ??
+        undefined;
+    }
+    // Percent buys are capped through the balance; fixed ones need the check.
+    // Strategy orders are sized by the strategy's own maxPositionQuote.
+    if (
+      !denied &&
+      order.side === 'buy' &&
+      order.quantity.type === 'fixed' &&
+      order.source !== 'strategy' &&
+      !(notional <= this.config.stake)
+    ) {
+      denied = `Order notional ${notional.toFixed(2)} exceeds ORDER_STAKE ${this.config.stake}`;
+    }
+
+    return { price, quantity, notional, denied };
   }
 
   private async calculateQuantity(order: Order): Promise<number> {

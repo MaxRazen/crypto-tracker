@@ -47,4 +47,16 @@ export class RuleDto {
 
   @ApiProperty({ type: [Object], example: [] })
   deadlines: any[];
+
+  @ApiProperty({ enum: ['manual', 'agent'] })
+  source: string;
+
+  @ApiProperty()
+  locked: boolean;
+
+  @ApiProperty({ required: false })
+  note?: string;
+
+  @ApiProperty()
+  updatedAt: Date;
 }

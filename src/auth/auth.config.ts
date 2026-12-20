@@ -8,13 +8,23 @@ export type AuthConfig = {
   webAuth?: string; // username:salt:hash, see `yarn auth:hash`
 };
 
-export default registerAs(
-  'auth',
-  (): AuthConfig => ({
+export default registerAs('auth', (): AuthConfig => {
+  const config: AuthConfig = {
     jwtSecret: process.env.JWT_SECRET || '',
     jwtPublicKey: process.env.JWT_PUBLIC_KEY,
     jwtAlgorithm: process.env.JWT_ALGORITHM || 'HS256',
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1h',
     webAuth: process.env.WEB_AUTH,
-  }),
-);
+  };
+
+  // Anyone can forge a token with the defaults, and live mode trades real money
+  if (
+    (process.env.MODE || '').toLowerCase() === 'live' &&
+    ['', 'secret'].includes(config.jwtSecret)
+  ) {
+    throw new Error(
+      'Refusing to start in MODE=live with an empty or default JWT_SECRET',
+    );
+  }
+  return config;
+});

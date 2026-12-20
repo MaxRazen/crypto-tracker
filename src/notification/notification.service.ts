@@ -62,6 +62,11 @@ export class NotificationService implements OnModuleInit, OnModuleDestroy {
     await this.sendMarkdown(`${header}\n${body}`);
   }
 
+  /** Send a plain-text message (escaped for Telegram). */
+  notify(text: string): Promise<void> {
+    return this.sendMarkdown(this.escape(text));
+  }
+
   private async sendMarkdown(text: string): Promise<void> {
     if (this.mode.isPlaneMode) {
       this.logger.log(`[plane] ${text}`);

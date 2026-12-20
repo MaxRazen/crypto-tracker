@@ -6,10 +6,14 @@ import { JwtStrategy } from './jwt.strategy';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { AuthController } from './auth.controller';
 import authConfig from './auth.config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AgentTokenEntity } from './agent-token.entity';
+import { AgentAuthGuard } from './agent-auth.guard';
 
 @Module({
   imports: [
     ConfigModule.forFeature(authConfig),
+    TypeOrmModule.forFeature([AgentTokenEntity]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -27,7 +31,14 @@ import authConfig from './auth.config';
     }),
   ],
   controllers: [AuthController],
-  providers: [JwtStrategy, JwtAuthGuard],
-  exports: [JwtAuthGuard, PassportModule, JwtModule],
+  providers: [JwtStrategy, JwtAuthGuard, AgentAuthGuard],
+  // TypeOrmModule: guards are instantiated in the module that uses them
+  exports: [
+    JwtAuthGuard,
+    AgentAuthGuard,
+    PassportModule,
+    JwtModule,
+    TypeOrmModule,
+  ],
 })
 export class AuthModule {}

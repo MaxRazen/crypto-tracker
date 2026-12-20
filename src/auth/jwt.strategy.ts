@@ -37,6 +37,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Invalid token: missing subject');
     }
 
+    // Agent tokens are for /mcp only (AgentAuthGuard)
+    if (payload.role === 'agent') {
+      throw new UnauthorizedException('Agent tokens are not valid here');
+    }
+
     // Return the payload - this will be available in request.user
     return payload;
   }

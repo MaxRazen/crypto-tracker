@@ -12,6 +12,7 @@
 - [x] Strategy engine — autonomous multi-timeframe trend-pullback (signal/auto modes)
 - [x] MA Watcher — triple-MA crossings bridged into the rule engine
 - [x] Rule representation (live charts)
+- [x] AI Agent support (MCP)
 - [ ] Rule Engine indicators support
 - [ ] Backtesting harness (plan: `strategy-analysis.md` §7)
 - [ ] Exchange-side stop-loss orders for strategy positions

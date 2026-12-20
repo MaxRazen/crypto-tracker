@@ -11,6 +11,7 @@ import {
   MaWatcherUpdateEvent,
   MaCrossSignalEvent,
 } from './event.types';
+import { Order } from '../order/order.types';
 
 /**
  * Central event bus.
@@ -30,6 +31,7 @@ export class EventService implements OnModuleDestroy {
   private readonly strategySignal$ = new Subject<StrategySignalEvent>();
   private readonly maWatcherUpdate$ = new Subject<MaWatcherUpdateEvent>();
   private readonly maCrossSignal$ = new Subject<MaCrossSignalEvent>();
+  private readonly orderStatus$ = new Subject<Order>();
 
   onModuleDestroy() {
     this.ruleTriggered$.complete();
@@ -41,6 +43,7 @@ export class EventService implements OnModuleDestroy {
     this.strategySignal$.complete();
     this.maWatcherUpdate$.complete();
     this.maCrossSignal$.complete();
+    this.orderStatus$.complete();
   }
 
   // ─── emit (called by producers) ─────────────────────────
@@ -81,6 +84,11 @@ export class EventService implements OnModuleDestroy {
     this.maCrossSignal$.next(event);
   }
 
+  /** An order changed status or fill (a snapshot, safe to keep) */
+  emitOrderStatus(order: Order): void {
+    this.orderStatus$.next({ ...order });
+  }
+
   // ─── observe (consumed by subscribers) ──────────────────
 
   get onRuleTriggered$(): Observable<RuleTriggeredEvent> {
@@ -117,5 +125,9 @@ export class EventService implements OnModuleDestroy {
 
   get onMaCrossSignal$(): Observable<MaCrossSignalEvent> {
     return this.maCrossSignal$.asObservable();
+  }
+
+  get onOrderStatus$(): Observable<Order> {
+    return this.orderStatus$.asObservable();
   }
 }

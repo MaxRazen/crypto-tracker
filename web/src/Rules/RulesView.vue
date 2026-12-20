@@ -79,6 +79,19 @@
               >
                 {{ rule.status }}
               </span>
+              <span
+                v-if="rule.source === 'agent'"
+                class="inline-block px-2 py-0.5 text-xs font-medium rounded-full shrink-0 bg-purple-500/20 text-purple-400"
+                title="Created, edited or armed by the AI agent; its orders count against the agent limits"
+              >
+                agent
+              </span>
+              <span
+                v-if="rule.locked"
+                class="shrink-0"
+                title="Locked: the AI agent cannot change it"
+                >🔒</span
+              >
             </div>
 
             <div class="grid grid-cols-2 gap-x-3 gap-y-1 mb-3 min-h-[2.5rem]">
