@@ -16,6 +16,8 @@ import { ApiAccountController } from './account/api.account.controller';
 import { ApiWsGateway } from './ws/api.ws.gateway';
 import { ApiStrategyController } from './strategy/api.strategy.controller';
 import { StrategyModule } from '../strategy/strategy.module';
+import { ApiMaWatcherController } from './ma-watcher/api.ma-watcher.controller';
+import { MaWatcherModule } from '../ma-watcher/ma-watcher.module';
 
 @Module({
   imports: [
@@ -24,12 +26,14 @@ import { StrategyModule } from '../strategy/strategy.module';
     RuleModule,
     AuthModule,
     StrategyModule,
+    MaWatcherModule,
   ],
   controllers: [
     ApiOrderController,
     ApiRulesController,
     ApiAccountController,
     ApiStrategyController,
+    ApiMaWatcherController,
   ],
   providers: [
     ApiOrdersService,

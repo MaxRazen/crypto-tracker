@@ -14,6 +14,11 @@ import type {
   StrategySnapshot,
   UpdateStrategyPayload,
 } from '../Strategy/strategy.types';
+import type {
+  CreateMaWatcherPayload,
+  MaWatcherSnapshot,
+  UpdateMaWatcherPayload,
+} from '../MaWatcher/ma-watcher.types';
 
 const TOKEN_KEY = 'access_token';
 
@@ -124,6 +129,21 @@ export const api = {
     },
     delete(pair: string): Promise<void> {
       return request(`/api/strategy/${pair}`, { method: 'DELETE' });
+    },
+  },
+
+  maWatcher: {
+    list(): Promise<MaWatcherSnapshot[]> {
+      return request('/api/ma-watcher');
+    },
+    create(payload: CreateMaWatcherPayload): Promise<MaWatcherSnapshot> {
+      return request('/api/ma-watcher', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    update(pair: string, payload: UpdateMaWatcherPayload): Promise<MaWatcherSnapshot> {
+      return request(`/api/ma-watcher/${pair}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    },
+    delete(pair: string): Promise<void> {
+      return request(`/api/ma-watcher/${pair}`, { method: 'DELETE' });
     },
   },
 };

@@ -1,5 +1,6 @@
 import { ref, reactive, readonly } from 'vue';
 import type { StrategySignal, StrategySnapshot } from '../Strategy/strategy.types';
+import type { MaCrossSignal, MaWatcherSnapshot } from '../MaWatcher/ma-watcher.types';
 
 export type WsStatus = 'connecting' | 'open' | 'closed' | 'error';
 
@@ -30,6 +31,8 @@ export type WsMessageMap = {
   rule_triggered: WsRuleTriggered;
   strategy_update: StrategySnapshot;
   strategy_signal: StrategySignal;
+  ma_watcher_update: MaWatcherSnapshot;
+  ma_cross_signal: MaCrossSignal;
 };
 
 type Handler<T> = (data: T) => void;

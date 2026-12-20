@@ -16,6 +16,17 @@ function execTalib(params: Record<string, unknown>): number[] {
   return result?.result?.outReal ?? [];
 }
 
+export function sma(closes: number[], period: number): number[] {
+  if (closes.length < period) return [];
+  return execTalib({
+    name: 'SMA',
+    startIdx: 0,
+    endIdx: closes.length - 1,
+    inReal: closes,
+    optInTimePeriod: period,
+  });
+}
+
 export function ema(closes: number[], period: number): number[] {
   if (closes.length < period) return [];
   return execTalib({

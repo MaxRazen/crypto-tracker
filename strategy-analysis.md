@@ -169,6 +169,8 @@ Implemented as a standalone `src/strategy/` module running **alongside** the man
 - **UI:** new "Strategy" tab — per-pair cards with on/off toggle, regime/entry/position panels, live WS updates (`strategy_update`/`strategy_signal`), parameter editor, recent signals.
 - **API:** `GET/POST /api/strategy`, `PATCH/DELETE /api/strategy/:pair`, `GET /api/strategy/defaults` (JWT-guarded, in Swagger).
 
+A semi-manual companion was added on 2026-07-16: the **MA Watcher** (`src/ma-watcher/`, `doc/ma-watcher.md`) — triple-MA (7/25/99) cross monitoring per timeframe that re-activates pre-made one-shot rules in the existing rule engine. It covers the "human decides execution, machine supplies timing" middle ground between manual rules and this autonomous strategy.
+
 Known v1 limitations (deliberate scope cuts):
 - Stops are engine-side, not exchange-side (no STOP_LOSS_LIMIT order resting on Binance). If the app is down, the position is unprotected. **Next iteration priority.**
 - Auto-mode entries assume the market order fills at the signal price; actual average fill isn't reconciled back into the position state.

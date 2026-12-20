@@ -8,6 +8,8 @@ import {
   MarketUpdateEvent,
   StrategyUpdateEvent,
   StrategySignalEvent,
+  MaWatcherUpdateEvent,
+  MaCrossSignalEvent,
 } from './event.types';
 
 /**
@@ -26,6 +28,8 @@ export class EventService implements OnModuleDestroy {
   private readonly marketUpdate$ = new Subject<MarketUpdateEvent>();
   private readonly strategyUpdate$ = new Subject<StrategyUpdateEvent>();
   private readonly strategySignal$ = new Subject<StrategySignalEvent>();
+  private readonly maWatcherUpdate$ = new Subject<MaWatcherUpdateEvent>();
+  private readonly maCrossSignal$ = new Subject<MaCrossSignalEvent>();
 
   onModuleDestroy() {
     this.ruleTriggered$.complete();
@@ -35,6 +39,8 @@ export class EventService implements OnModuleDestroy {
     this.marketUpdate$.complete();
     this.strategyUpdate$.complete();
     this.strategySignal$.complete();
+    this.maWatcherUpdate$.complete();
+    this.maCrossSignal$.complete();
   }
 
   // ─── emit (called by producers) ─────────────────────────
@@ -67,6 +73,14 @@ export class EventService implements OnModuleDestroy {
     this.strategySignal$.next(event);
   }
 
+  emitMaWatcherUpdate(event: MaWatcherUpdateEvent): void {
+    this.maWatcherUpdate$.next(event);
+  }
+
+  emitMaCrossSignal(event: MaCrossSignalEvent): void {
+    this.maCrossSignal$.next(event);
+  }
+
   // ─── observe (consumed by subscribers) ──────────────────
 
   get onRuleTriggered$(): Observable<RuleTriggeredEvent> {
@@ -95,5 +109,13 @@ export class EventService implements OnModuleDestroy {
 
   get onStrategySignal$(): Observable<StrategySignalEvent> {
     return this.strategySignal$.asObservable();
+  }
+
+  get onMaWatcherUpdate$(): Observable<MaWatcherUpdateEvent> {
+    return this.maWatcherUpdate$.asObservable();
+  }
+
+  get onMaCrossSignal$(): Observable<MaCrossSignalEvent> {
+    return this.maCrossSignal$.asObservable();
   }
 }

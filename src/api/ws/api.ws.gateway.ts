@@ -99,6 +99,12 @@ export class ApiWsGateway implements OnModuleInit, OnModuleDestroy {
       this.eventService.onStrategySignal$.subscribe((data) =>
         this.broadcast({ type: 'strategy_signal', data }),
       ),
+      this.eventService.onMaWatcherUpdate$.subscribe((data) =>
+        this.broadcast({ type: 'ma_watcher_update', data }),
+      ),
+      this.eventService.onMaCrossSignal$.subscribe((data) =>
+        this.broadcast({ type: 'ma_cross_signal', data }),
+      ),
     );
   }
 

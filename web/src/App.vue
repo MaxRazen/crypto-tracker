@@ -20,6 +20,12 @@
                 Strategy
               </button>
               <button
+                :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'ma-watch' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
+                @click="currentView = 'ma-watch'"
+              >
+                MA Watch
+              </button>
+              <button
                 :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'internal-orders' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
                 @click="currentView = 'internal-orders'"
               >
@@ -62,6 +68,7 @@
         <div class="w-full max-w-6xl mx-auto px-4 sm:px-6">
           <RulesView v-if="currentView === 'rules'" />
           <StrategyView v-if="currentView === 'strategy'" />
+          <MaWatcherView v-if="currentView === 'ma-watch'" />
           <ExchangeOrdersView v-if="currentView === 'exchange-orders'" />
           <InternalOrdersView v-if="currentView === 'internal-orders'" />
           <ToolsView v-if="currentView === 'tools'" />
@@ -93,12 +100,13 @@ import { api } from './api/api';
 import LoginView from './Login/LoginView.vue';
 import RulesView from './Rules/RulesView.vue';
 import StrategyView from './Strategy/StrategyView.vue';
+import MaWatcherView from './MaWatcher/MaWatcherView.vue';
 import ExchangeOrdersView from './Orders/ExchangeOrdersView.vue';
 import InternalOrdersView from './Orders/InternalOrdersView.vue';
 import ToolsView from './Tools/ToolsView.vue';
 import AccountView from './Account/AccountView.vue';
 
-type Page = 'rules' | 'strategy' | 'exchange-orders' | 'internal-orders' | 'account' | 'tools';
+type Page = 'rules' | 'strategy' | 'ma-watch' | 'exchange-orders' | 'internal-orders' | 'account' | 'tools';
 
 const authenticated = ref(false);
 const currentView = ref<Page>('rules');
@@ -106,6 +114,7 @@ const currentView = ref<Page>('rules');
 const mobileNav = [
   { view: 'rules' as const, shortcut: 'R', label: 'Rules' },
   { view: 'strategy' as const, shortcut: 'S', label: 'Strategy' },
+  { view: 'ma-watch' as const, shortcut: 'M', label: 'MA' },
   { view: 'internal-orders' as const, shortcut: 'O', label: 'Orders' },
   { view: 'exchange-orders' as const, shortcut: 'EO', label: 'ExOrders' },
   { view: 'account' as const, shortcut: 'A', label: 'Account' },

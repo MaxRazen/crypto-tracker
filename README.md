@@ -9,8 +9,31 @@
 - [x] Basic WebUI to manage the rules
 - [x] WebUI Authentication
 - [x] Notification service integration
+- [x] Strategy engine — autonomous multi-timeframe trend-pullback (signal/auto modes)
+- [x] MA Watcher — triple-MA crossings bridged into the rule engine
 - [ ] Rule Engine indicators support
 - [ ] Rule representation as workflow (ref: Vue Flow)
+- [ ] Backtesting harness (plan: `strategy-analysis.md` §7)
+- [ ] Exchange-side stop-loss orders for strategy positions
+
+## Documentation
+
+| Doc | Contents |
+|-----|----------|
+| [`strategy-analysis.md`](strategy-analysis.md) | Strategy research: why trend-following, expectancy vs win rate, fee viability, parameters, backtesting plan |
+| [`doc/strategy-engine.md`](doc/strategy-engine.md) | Strategy engine module: state machine, modes, sizing, API, known limitations |
+| [`doc/ma-watcher.md`](doc/ma-watcher.md) | MA watcher module: states/crossings, rule bridge, action timeframe, usage walkthrough |
+| [`doc/order.md`](doc/order.md) | Order module: lifecycle, fills, positions |
+
+### The three engines
+
+The app runs three independent engines side by side. Each owns a **dedicated** Binance WS connection and candle buffers, so reloading one never disturbs the others:
+
+| Engine | Style | Execution |
+|--------|-------|-----------|
+| Rule engine | Manual — static threshold rules you author | Rule actions (buy/sell/notify/chain) |
+| MA watcher | Semi-manual — MA(7,25,99) crossings supply timing | Re-activates your pre-made one-shot rules |
+| Strategy engine | Autonomous — full trend-pullback strategy | `signal` (virtual) or `auto` (real orders, live mode only) |
 
 ## WebUI
 
@@ -148,7 +171,22 @@ graph TD
     RES -- "onRuleActivation$<br/><small>activate / deactivate</small>" --> RS
     RES -- "onNotificationAction$<br/><small>alert / notification</small>" --> NS
 
+    subgraph SE["Strategy Engine Module"]
+        SES["StrategyEngineService<br/><small>trend-pullback strategy,<br/>own WS + candle buffers</small>"]
+    end
+
+    subgraph MW["MA Watcher Module"]
+        MWS["MaWatcherEngineService<br/><small>MA(7,25,99) crossings,<br/>own WS + candle buffers</small>"]
+    end
+
+    SES -- "market orders (auto mode)" --> OS
+    MWS -- "activate one-shot rule" --> RS
+    REST -- "strategy CRUD" --> SES
+    REST -- "ma-watcher CRUD" --> MWS
+
     BINANCE["Binance Exchange"] -- "WSS kline streams" --> BWS
+    BINANCE -- "WSS (dedicated)" --> SES
+    BINANCE -- "WSS (dedicated)" --> MWS
     BINANCE -- "REST fetchOHLCV" --> MDS
 
     style API fill:#e8f4fd,stroke:#4a90d9
@@ -157,6 +195,8 @@ graph TD
     style RE fill:#fde8f4,stroke:#d94a90
     style OM fill:#f4e8fd,stroke:#904ad9
     style NM fill:#f0f0f0,stroke:#999,stroke-dasharray: 5 5
+    style SE fill:#fdfde8,stroke:#c9c94a
+    style MW fill:#e8fdfd,stroke:#4ac9c9
 ```
 
 ### Data pipeline

@@ -1,15 +1,20 @@
 import { Rule, RuleAction } from '../rule/rule.types';
 import { KlineEvent } from '../data-provider/data-provider.types';
+import { StrategySignal, StrategySnapshot } from '../strategy/strategy.types';
 import {
-  StrategySignal,
-  StrategySnapshot,
-} from '../strategy/strategy.types';
+  MaCrossSignal,
+  MaWatcherSnapshot,
+} from '../ma-watcher/ma-watcher.types';
 
 export type MarketUpdateEvent = KlineEvent;
 
 export type StrategyUpdateEvent = StrategySnapshot;
 
 export type StrategySignalEvent = StrategySignal;
+
+export type MaWatcherUpdateEvent = MaWatcherSnapshot;
+
+export type MaCrossSignalEvent = MaCrossSignal;
 
 export interface ActivatorEvaluation {
   type: string;
