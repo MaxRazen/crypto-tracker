@@ -53,6 +53,10 @@ The module registers its **own** `BinanceWsService` and `MarketDataService` inst
 | `strategy-logic.ts` | **Pure** decision functions — regime, entry, exit chain, trailing stop, sizing. No I/O; unit-tested; reused verbatim by the future backtester |
 | `strategy-engine.service.ts` | Orchestration: seeding, WS wiring, state machine, order placement, snapshot/signal emission |
 | `strategy.repository.ts`, `entities/strategy.entity.ts` | Persistence (`strategies` table, pair-keyed) |
+| `backtest/backtest-data.service.ts` | Historical kline fetch via CCXT (paginated, public endpoints) with a JSON cache under `.data/backtest/` |
+| `backtest/backtest-runner.ts` | Replay engine — feeds cached candles through the same `strategy-logic.ts` functions the live engine calls |
+| `backtest/backtest-report.ts` | Metrics (win rate, profit factor, expectancy R, max drawdown, CAGR vs buy & hold) and the acceptance-gate report |
+| `backtest/backtest.cli.ts` | `yarn backtest` entry point |
 
 ## API
 
@@ -82,6 +86,25 @@ WebSocket broadcasts (existing `/api/ws` gateway): `strategy_update` (snapshot p
 | `maxPositionQuote` | 1000 | Notional cap / virtual equity |
 | `partialTakeProfitR` / `Pct` | 1.5 / 50 | Partial exit level and size |
 | `timeStopCandles` / `MinR` | 48 / 0.5 | Time stop for going-nowhere trades |
+
+## Backtesting
+
+```
+yarn backtest --pair BTC-USDT --from 2025-07-01
+yarn backtest --pair BTC-USDT,ETH-USDT --from 2025-07-01 --to 2026-07-01 \
+  --equity 1000 --fee 0.1 --slippage 0.03 --params '{"adxEntryMin":24}' \
+  --json .data/backtest/results
+```
+
+The backtester replays historical Binance klines (fetched once, cached in `.data/backtest/`) through the **exact** decision functions the live engine uses — `computeRegime`, `computeEntry`, `shouldEnter`, `decideExit`, `computeTrailingStop`, `positionSize` — so backtest and live behavior cannot drift. Defaults: last 12 months, fee 0.1%/side, slippage 0.03%, initial equity = `maxPositionQuote`.
+
+Fidelity model (documented in `backtest/backtest-runner.ts`):
+- Rolling candle windows are capped at 500, matching the live `MarketDataService` buffer.
+- Entries fill at the close of the signal candle (live sends a market order on the tick that closes the candle) plus slippage.
+- Intra-candle stops: if a candle's low touches the stop, the exit fills at the stop level — or the open when the candle gapped below it (worst of stop/open) — minus slippage. When stop and partial-TP are both hit inside one candle, the stop wins.
+- Regime/time exits evaluate on candle closes (live checks every tick).
+
+The report prints the acceptance gate from `strategy-analysis.md` §5: **≥100 trades, profit factor > 1.3 after costs, max drawdown < 25%** — do not fund a parameter set that fails it.
 
 ## Known v1 limitations
 
