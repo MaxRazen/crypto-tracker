@@ -60,7 +60,9 @@ export class ApiStrategyController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create a strategy for a pair (disabled, signal mode by default)' })
+  @ApiOperation({
+    summary: 'Create a strategy for a pair (disabled, signal mode by default)',
+  })
   @ApiResponse({ status: 201, description: 'Strategy created' })
   async create(@Body() dto: CreateStrategyDto): Promise<StrategySnapshot> {
     try {

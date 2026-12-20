@@ -7,10 +7,7 @@ import {
   IsString,
   Matches,
 } from 'class-validator';
-import {
-  StrategyMode,
-  StrategyParams,
-} from '../../../strategy/strategy.types';
+import { StrategyMode, StrategyParams } from '../../../strategy/strategy.types';
 
 export class CreateStrategyDto {
   @ApiProperty({

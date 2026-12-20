@@ -25,8 +25,8 @@
       v-if="!snapshots.length && !loading"
       class="rounded-lg border border-design bg-card p-4 text-center text-secondary"
     >
-      No MA watchers yet. Add one to monitor MA(7,25,99) crossings per timeframe —
-      link one-shot rules to turn crossings into orders.
+      No MA watchers yet. Add one to monitor MA(7,25,99) crossings per timeframe — link one-shot
+      rules to turn crossings into orders.
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -52,13 +52,15 @@
       class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
       @click.self="deleteTarget = null"
     >
-      <div class="w-full max-w-md rounded-lg border border-design bg-card overflow-hidden shadow-xl">
+      <div
+        class="w-full max-w-md rounded-lg border border-design bg-card overflow-hidden shadow-xl"
+      >
         <div class="px-5 py-4 border-b border-design font-semibold text-lg text-header">
           Delete MA Watcher
         </div>
         <div class="p-5 text-default">
-          Delete the MA watcher for <strong>{{ deleteTarget?.pair }}</strong>?
-          Linked rules are not affected.
+          Delete the MA watcher for <strong>{{ deleteTarget?.pair }}</strong>? Linked rules are not
+          affected.
         </div>
         <div class="px-5 py-4 border-t border-design flex gap-2 justify-end">
           <button

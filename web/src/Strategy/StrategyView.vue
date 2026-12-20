@@ -25,8 +25,8 @@
       v-if="!snapshots.length && !loading"
       class="rounded-lg border border-design bg-card p-4 text-center text-secondary"
     >
-      No strategies yet. Add one to start watching a pair — strategies are created switched off,
-      in signal-only mode.
+      No strategies yet. Add one to start watching a pair — strategies are created switched off, in
+      signal-only mode.
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -55,18 +55,17 @@
       class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
       @click.self="deleteTarget = null"
     >
-      <div class="w-full max-w-md rounded-lg border border-design bg-card overflow-hidden shadow-xl">
+      <div
+        class="w-full max-w-md rounded-lg border border-design bg-card overflow-hidden shadow-xl"
+      >
         <div class="px-5 py-4 border-b border-design font-semibold text-lg text-header">
           Delete Strategy
         </div>
         <div class="p-5 text-default">
           Delete the strategy for <strong>{{ deleteTarget?.pair }}</strong>?
-          <div
-            v-if="deleteTarget?.state?.status === 'long'"
-            class="mt-2 text-sm text-delete"
-          >
-            Warning: this strategy holds a position. Deleting it stops position management —
-            it does not close the position.
+          <div v-if="deleteTarget?.state?.status === 'long'" class="mt-2 text-sm text-delete">
+            Warning: this strategy holds a position. Deleting it stops position management — it does
+            not close the position.
           </div>
         </div>
         <div class="px-5 py-4 border-t border-design flex gap-2 justify-end">

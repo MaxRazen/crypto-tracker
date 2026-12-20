@@ -3,8 +3,12 @@
     <!-- Header: pair, price, on/off -->
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="px-2 py-0.5 rounded bg-semi-dark text-sm font-semibold text-header">{{ snapshot.pair }}</span>
-        <span v-if="snapshot.price !== null" class="text-sm font-mono text-default">{{ fmt(snapshot.price) }}</span>
+        <span class="px-2 py-0.5 rounded bg-semi-dark text-sm font-semibold text-header"
+          >{{ snapshot.pair }}</span
+        >
+        <span v-if="snapshot.price !== null" class="text-sm font-mono text-default"
+          >{{ fmt(snapshot.price) }}</span
+        >
         <span
           :class="['inline-block px-2 py-0.5 text-xs font-medium rounded-full', snapshot.mode === 'auto' ? 'bg-amber-500/20 text-amber-400' : 'bg-[#2c84db]/20 text-[#2c84db]']"
           :title="snapshot.mode === 'auto' ? 'Places real orders (when app runs in live mode)' : 'Signals only — virtual position'"
@@ -21,7 +25,9 @@
     <!-- Regime (higher timeframe) -->
     <div class="rounded border border-design bg-semi-dark/40 p-2">
       <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-medium text-secondary uppercase tracking-wide">Regime · {{ regimeTf }}</span>
+        <span class="text-xs font-medium text-secondary uppercase tracking-wide"
+          >Regime · {{ regimeTf }}</span
+        >
         <span
           :class="['px-2 py-0.5 text-xs font-medium rounded-full', snapshot.regime?.ok ? 'bg-green-500/20 text-green-400' : 'bg-semi-dark text-secondary']"
         >
@@ -29,7 +35,9 @@
         </span>
       </div>
       <div v-if="snapshot.regime" class="grid grid-cols-3 gap-2 text-sm">
-        <div :title="`EMA${params?.emaRegimeFast ?? 50} ${fmt(snapshot.regime.emaFast)} vs EMA${params?.emaRegimeSlow ?? 200} ${fmt(snapshot.regime.emaSlow)}`">
+        <div
+          :title="`EMA${params?.emaRegimeFast ?? 50} ${fmt(snapshot.regime.emaFast)} vs EMA${params?.emaRegimeSlow ?? 200} ${fmt(snapshot.regime.emaSlow)}`"
+        >
           <span :class="dot(snapshot.regime.trendUp)"></span>
           <span class="text-secondary text-xs">Trend</span>
           <div class="text-default">{{ snapshot.regime.trendUp ? 'Up' : 'Down' }}</div>
@@ -50,7 +58,9 @@
     <!-- Entry (lower timeframe) -->
     <div class="rounded border border-design bg-semi-dark/40 p-2">
       <div class="flex items-center justify-between mb-1.5">
-        <span class="text-xs font-medium text-secondary uppercase tracking-wide">Entry · {{ entryTf }}</span>
+        <span class="text-xs font-medium text-secondary uppercase tracking-wide"
+          >Entry · {{ entryTf }}</span
+        >
         <span
           v-if="snapshot.entry?.crossedUp"
           class="px-2 py-0.5 text-xs font-medium rounded-full bg-green-500/20 text-green-400"
@@ -62,10 +72,12 @@
         <div :title="`EMA${params?.emaFast ?? 9}/${params?.emaSlow ?? 21}`">
           <span class="text-secondary text-xs">EMA f/s</span>
           <div class="text-default font-mono text-xs leading-5">
-            {{ fmt(snapshot.entry.emaFast) }}<br />{{ fmt(snapshot.entry.emaSlow) }}
+            {{ fmt(snapshot.entry.emaFast) }}<br>{{ fmt(snapshot.entry.emaSlow) }}
           </div>
         </div>
-        <div title="Stop distance (ATR multiple) as % of price — must clear the volatility floor so fees don't eat the edge">
+        <div
+          title="Stop distance (ATR multiple) as % of price — must clear the volatility floor so fees don't eat the edge"
+        >
           <span :class="dot(snapshot.entry.volatilityOk)"></span>
           <span class="text-secondary text-xs">Stop dist</span>
           <div class="text-default">{{ fmt(snapshot.entry.stopDistancePct, 2) }}%</div>

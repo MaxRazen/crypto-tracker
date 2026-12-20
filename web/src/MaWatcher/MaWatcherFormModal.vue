@@ -3,7 +3,9 @@
     class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
     @click.self="$emit('close')"
   >
-    <div class="w-full max-w-xl rounded-lg border border-design bg-card overflow-hidden shadow-xl max-h-[90vh] flex flex-col">
+    <div
+      class="w-full max-w-xl rounded-lg border border-design bg-card overflow-hidden shadow-xl max-h-[90vh] flex flex-col"
+    >
       <div class="px-5 py-4 border-b border-design font-semibold text-lg text-header">
         {{ editing ? `MA Watcher — ${pair}` : 'New MA Watcher' }}
       </div>
@@ -21,9 +23,15 @@
         </label>
 
         <div>
-          <div class="text-xs font-medium text-secondary uppercase tracking-wide mb-2">SMA Periods (a, b, c)</div>
+          <div class="text-xs font-medium text-secondary uppercase tracking-wide mb-2">
+            SMA Periods (a, b, c)
+          </div>
           <div class="grid grid-cols-3 gap-3">
-            <label v-for="(name, i) in ['a (fast)', 'b (mid)', 'c (slow)']" :key="name" class="block">
+            <label
+              v-for="(name, i) in ['a (fast)', 'b (mid)', 'c (slow)']"
+              :key="name"
+              class="block"
+            >
               <span class="text-xs text-secondary">{{ name }}</span>
               <input
                 v-model.number="periods[i]"
@@ -31,20 +39,22 @@
                 min="1"
                 step="1"
                 class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5"
-              />
+              >
             </label>
           </div>
         </div>
 
         <div>
-          <div class="text-xs font-medium text-secondary uppercase tracking-wide mb-2">Timeframes</div>
+          <div class="text-xs font-medium text-secondary uppercase tracking-wide mb-2">
+            Timeframes
+          </div>
           <div class="flex flex-wrap gap-2">
             <label
               v-for="tf in TIMEFRAME_OPTIONS"
               :key="tf"
               :class="['px-2 py-1 rounded border text-sm cursor-pointer select-none', timeframes.includes(tf) ? 'border-[#2c84db] bg-[#2c84db]/20 text-default' : 'border-design bg-semi-dark text-secondary']"
             >
-              <input type="checkbox" class="hidden" :value="tf" v-model="timeframes" />
+              <input type="checkbox" class="hidden" :value="tf" v-model="timeframes">
               {{ tf }}
             </label>
           </div>
@@ -58,38 +68,53 @@
           >
             <option v-for="tf in timeframes" :key="tf" :value="tf">{{ tf }}</option>
           </select>
-          <span class="text-xs text-secondary">Only crossings on this timeframe activate rules; the rest are informational.</span>
+          <span class="text-xs text-secondary"
+            >Only crossings on this timeframe activate rules; the rest are informational.</span
+          >
         </label>
 
         <div>
           <div class="text-xs font-medium text-secondary uppercase tracking-wide mb-2">
-            Rule Links <span class="normal-case font-normal">(optional — empty means signal-only)</span>
+            Rule Links
+            <span class="normal-case font-normal">(optional — empty means signal-only)</span>
           </div>
           <div class="space-y-3">
             <label class="block">
               <span class="text-xs text-secondary">Buy rule — a crosses above b</span>
-              <select v-model="buyRuleUid" class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5">
+              <select
+                v-model="buyRuleUid"
+                class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5"
+              >
                 <option :value="null">— none (signal only) —</option>
                 <option v-for="r in pairRules" :key="r.uid" :value="r.uid">{{ r.uid }}</option>
               </select>
             </label>
             <label class="block">
-              <span class="text-xs text-secondary">Strong-buy rule — b crosses above c while a≥b</span>
-              <select v-model="strongBuyRuleUid" class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5">
+              <span class="text-xs text-secondary"
+                >Strong-buy rule — b crosses above c while a≥b</span
+              >
+              <select
+                v-model="strongBuyRuleUid"
+                class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5"
+              >
                 <option :value="null">— none (signal only) —</option>
                 <option v-for="r in pairRules" :key="r.uid" :value="r.uid">{{ r.uid }}</option>
               </select>
             </label>
             <label class="block">
               <span class="text-xs text-secondary">Sell rule — b crosses back above a</span>
-              <select v-model="sellRuleUid" class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5">
+              <select
+                v-model="sellRuleUid"
+                class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5"
+              >
                 <option :value="null">— none (signal only) —</option>
                 <option v-for="r in pairRules" :key="r.uid" :value="r.uid">{{ r.uid }}</option>
               </select>
             </label>
           </div>
           <div v-if="!pairRules.length" class="text-xs text-secondary mt-2">
-            No rules found for {{ pair }} — create rules in the Rules tab first, then link them here.
+            No rules found for {{ pair }} — create rules in the Rules tab first, then link them
+            here.
           </div>
         </div>
 

@@ -250,7 +250,13 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
       const p = config.params;
       const regimeCount = Math.min(p.emaRegimeSlow + 60, this.MAX_SEED_CANDLES);
       const entryCount = Math.min(
-        Math.max(p.emaSlow, p.atrPeriod * 3, p.adxPeriod * 3, p.rsiPeriod * 3, p.supertrendPeriod * 3) + 60,
+        Math.max(
+          p.emaSlow,
+          p.atrPeriod * 3,
+          p.adxPeriod * 3,
+          p.rsiPeriod * 3,
+          p.supertrendPeriod * 3,
+        ) + 60,
         this.MAX_SEED_CANDLES,
       );
 
@@ -452,7 +458,10 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
       if (decision.fraction < 1) {
         position.quantity -= quantity;
         position.partialDone = true;
-        if (decision.newStop !== undefined && decision.newStop > position.stop) {
+        if (
+          decision.newStop !== undefined &&
+          decision.newStop > position.stop
+        ) {
           position.stop = decision.newStop;
         }
       } else {
@@ -568,8 +577,7 @@ export class StrategyEngineService implements OnModuleInit, OnModuleDestroy {
     entry: EntrySnapshot | null,
   ): void {
     const position = config.state.position;
-    const r =
-      position && price !== null ? unrealizedR(position, price) : null;
+    const r = position && price !== null ? unrealizedR(position, price) : null;
     const pnlPct =
       position && price !== null && position.entryPrice > 0
         ? ((price - position.entryPrice) / position.entryPrice) * 100

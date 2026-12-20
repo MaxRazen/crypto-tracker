@@ -59,7 +59,9 @@ export function computeEntry(
   const emaSlowSeries = ema(closes, params.emaSlow);
   const atrValue = last(atr(candles, params.atrPeriod));
   const rsiValue = last(rsi(closes, params.rsiPeriod));
-  const st = last(supertrend(candles, params.supertrendPeriod, params.supertrendMultiplier));
+  const st = last(
+    supertrend(candles, params.supertrendPeriod, params.supertrendMultiplier),
+  );
   const price = last(closes);
 
   const stopDistancePct =
@@ -246,9 +248,13 @@ export function timeframeToMs(timeframe: string): number {
   const match = timeframe.match(/^(\d+)([smhdw])$/);
   if (!match) return 0;
   const value = parseInt(match[1], 10);
-  const unit = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[
-    match[2] as 's' | 'm' | 'h' | 'd' | 'w'
-  ];
+  const unit = {
+    s: 1_000,
+    m: 60_000,
+    h: 3_600_000,
+    d: 86_400_000,
+    w: 604_800_000,
+  }[match[2] as 's' | 'm' | 'h' | 'd' | 'w'];
   return value * unit;
 }
 

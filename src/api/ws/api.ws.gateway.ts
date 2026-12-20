@@ -22,6 +22,7 @@ export class ApiWsGateway implements OnModuleInit, OnModuleDestroy {
   private wss: WebSocketServer;
   private readonly subscriptions: Subscription[] = [];
   private heartbeat: NodeJS.Timeout;
+  static readonly HEARTBEAT_INTERVAL_MS = 30_000;
 
   constructor(
     private readonly httpAdapterHost: HttpAdapterHost,
@@ -40,9 +41,17 @@ export class ApiWsGateway implements OnModuleInit, OnModuleDestroy {
 
     this.wss.on('connection', (ws: AuthedClient, req: IncomingMessage) => {
       const url = new URL(req.url!, `http://${req.headers.host}`);
-      const payload = this.jwtService.verify<JwtPayload>(
-        url.searchParams.get('token')!,
-      );
+      let payload: JwtPayload;
+      try {
+        payload = this.jwtService.verify<JwtPayload>(
+          url.searchParams.get('token')!,
+        );
+      } catch {
+        // Token expired between verifyClient and here — a throw in this
+        // listener would be an uncaught exception
+        ws.close(1008, 'Invalid token');
+        return;
+      }
       ws.userId = payload.sub;
       ws.isAlive = true;
 
@@ -115,13 +124,23 @@ export class ApiWsGateway implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * Protocol ping/pong lets the server drop dead clients. Browsers can't see
+   * ping frames, so an app-level `heartbeat` message is sent as well: the
+   * client treats a silent socket as dead and reconnects (useWsStream.ts).
+   */
   private startHeartbeat() {
     this.heartbeat = setInterval(() => {
+      const heartbeat = JSON.stringify({
+        type: 'heartbeat',
+        data: { ts: Date.now() },
+      } satisfies WsOutboundMessage);
       (this.wss.clients as Set<AuthedClient>).forEach((ws) => {
         if (!ws.isAlive) return ws.terminate();
         ws.isAlive = false;
         ws.ping();
+        if (ws.readyState === WebSocket.OPEN) ws.send(heartbeat);
       });
-    }, 30_000);
+    }, ApiWsGateway.HEARTBEAT_INTERVAL_MS);
   }
 }

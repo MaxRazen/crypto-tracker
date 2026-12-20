@@ -106,7 +106,14 @@ import InternalOrdersView from './Orders/InternalOrdersView.vue';
 import ToolsView from './Tools/ToolsView.vue';
 import AccountView from './Account/AccountView.vue';
 
-type Page = 'rules' | 'strategy' | 'ma-watch' | 'exchange-orders' | 'internal-orders' | 'account' | 'tools';
+type Page =
+  | 'rules'
+  | 'strategy'
+  | 'ma-watch'
+  | 'exchange-orders'
+  | 'internal-orders'
+  | 'account'
+  | 'tools';
 
 const authenticated = ref(false);
 const currentView = ref<Page>('rules');

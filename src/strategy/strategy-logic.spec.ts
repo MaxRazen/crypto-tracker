@@ -26,11 +26,7 @@ function candle(close: number, spreadPct = 0.01): Candle {
   };
 }
 
-function trendCandles(
-  start: number,
-  count: number,
-  stepPct: number,
-): Candle[] {
+function trendCandles(start: number, count: number, stepPct: number): Candle[] {
   const candles: Candle[] = [];
   let price = start;
   for (let i = 0; i < count; i++) {
@@ -53,7 +49,9 @@ const okRegime: RegimeSnapshot = {
   ok: true,
 };
 
-function makePosition(overrides: Partial<StrategyPosition> = {}): StrategyPosition {
+function makePosition(
+  overrides: Partial<StrategyPosition> = {},
+): StrategyPosition {
   return {
     entryPrice: 100,
     quantity: 1,
@@ -128,7 +126,8 @@ describe('strategy-logic', () => {
     });
 
     it('applies the time stop only to flat positions', () => {
-      const lateTs = params.timeStopCandles * timeframeToMs(params.entryTimeframe);
+      const lateTs =
+        params.timeStopCandles * timeframeToMs(params.entryTimeframe);
       // +0.25R after 48 candles → time stop
       const flat = decideExit(makePosition(), 100.5, okRegime, params, lateTs);
       expect(flat?.type).toBe('exit_time');
@@ -167,7 +166,11 @@ describe('strategy-logic', () => {
     });
 
     it('ignores the supertrend line in a downtrend', () => {
-      const down = { ...entrySnap, supertrendDirection: 'down' as const, supertrend: 104 };
+      const down = {
+        ...entrySnap,
+        supertrendDirection: 'down' as const,
+        supertrend: 104,
+      };
       expect(computeTrailingStop(makePosition(), down, 105)).toBe(98);
     });
   });
@@ -212,7 +215,9 @@ describe('strategy-indicators', () => {
       const points = supertrend(candles, 10, 3);
       const lastPoint = points[points.length - 1];
       expect(lastPoint.direction).toBe('down');
-      expect(lastPoint.value).toBeGreaterThan(candles[candles.length - 1].close);
+      expect(lastPoint.value).toBeGreaterThan(
+        candles[candles.length - 1].close,
+      );
     });
   });
 });

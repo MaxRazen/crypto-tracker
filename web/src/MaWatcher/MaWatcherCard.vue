@@ -3,8 +3,12 @@
     <!-- Header -->
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="px-2 py-0.5 rounded bg-semi-dark text-sm font-semibold text-header">{{ snapshot.pair }}</span>
-        <span v-if="snapshot.price !== null" class="text-sm font-mono text-default">{{ fmt(snapshot.price) }}</span>
+        <span class="px-2 py-0.5 rounded bg-semi-dark text-sm font-semibold text-header"
+          >{{ snapshot.pair }}</span
+        >
+        <span v-if="snapshot.price !== null" class="text-sm font-mono text-default"
+          >{{ fmt(snapshot.price) }}</span
+        >
         <span class="px-2 py-0.5 rounded bg-semi-dark text-xs text-secondary">
           MA({{ snapshot.periods.join(',') }})
         </span>
@@ -40,7 +44,8 @@
           <div>c {{ fmt(s.ma[2]) }}</div>
         </div>
         <div v-if="s.lastCross" class="text-[10px] mt-1 opacity-70">
-          {{ s.lastCross.type }} · {{ time(s.lastCross.timestamp) }}
+          {{ s.lastCross.type }}
+          · {{ time(s.lastCross.timestamp) }}
         </div>
       </div>
     </div>
@@ -48,8 +53,13 @@
     <!-- Rule links -->
     <div class="text-xs text-secondary flex flex-wrap gap-x-4 gap-y-1">
       <span>Buy: <span class="text-default font-mono">{{ snapshot.buyRuleUid || '—' }}</span></span>
-      <span>Strong: <span class="text-default font-mono">{{ snapshot.strongBuyRuleUid || '—' }}</span></span>
-      <span>Sell: <span class="text-default font-mono">{{ snapshot.sellRuleUid || '—' }}</span></span>
+      <span
+        >Strong:
+        <span class="text-default font-mono">{{ snapshot.strongBuyRuleUid || '—' }}</span></span
+      >
+      <span
+        >Sell: <span class="text-default font-mono">{{ snapshot.sellRuleUid || '—' }}</span></span
+      >
     </div>
 
     <!-- Recent signals -->
@@ -64,8 +74,15 @@
         <span class="px-1 rounded bg-semi-dark">{{ s.timeframe }}</span>
         <span :class="s.side === 'buy' ? 'text-green-400' : 'text-red-400'">{{ s.type }}</span>
         <span class="font-mono">@ {{ fmt(s.price) }}</span>
-        <span v-if="s.activated" class="text-green-400" :title="`Activated rule ${s.ruleUid}`">→ rule ✓</span>
-        <span v-else-if="s.actionable && s.ruleUid" class="text-red-400" :title="`Failed to activate ${s.ruleUid}`">→ rule ✗</span>
+        <span v-if="s.activated" class="text-green-400" :title="`Activated rule ${s.ruleUid}`"
+          >→ rule ✓</span
+        >
+        <span
+          v-else-if="s.actionable && s.ruleUid"
+          class="text-red-400"
+          :title="`Failed to activate ${s.ruleUid}`"
+          >→ rule ✗</span
+        >
       </div>
     </div>
 

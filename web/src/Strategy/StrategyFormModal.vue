@@ -3,7 +3,9 @@
     class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
     @click.self="$emit('close')"
   >
-    <div class="w-full max-w-2xl rounded-lg border border-design bg-card overflow-hidden shadow-xl max-h-[90vh] flex flex-col">
+    <div
+      class="w-full max-w-2xl rounded-lg border border-design bg-card overflow-hidden shadow-xl max-h-[90vh] flex flex-col"
+    >
       <div class="px-5 py-4 border-b border-design font-semibold text-lg text-header">
         {{ editing ? `Strategy — ${pair}` : 'New Strategy' }}
       </div>
@@ -33,7 +35,9 @@
         </div>
 
         <div v-for="group in paramGroups" :key="group.title">
-          <div class="text-xs font-medium text-secondary uppercase tracking-wide mb-2">{{ group.title }}</div>
+          <div class="text-xs font-medium text-secondary uppercase tracking-wide mb-2">
+            {{ group.title }}
+          </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <label v-for="field in group.fields" :key="field.key" class="block" :title="field.hint">
               <span class="text-xs text-secondary">{{ field.label }}</span>
@@ -51,7 +55,7 @@
                   type="number"
                   step="any"
                   class="mt-1 w-full rounded border border-design bg-semi-dark text-default text-sm px-2 py-1.5"
-                />
+                >
               </template>
             </label>
           </div>
@@ -116,8 +120,20 @@ const paramGroups: { title: string; fields: Field[] }[] = [
   {
     title: 'Timeframes',
     fields: [
-      { key: 'regimeTimeframe', label: 'Regime TF', type: 'select', options: TIMEFRAMES, hint: 'Higher timeframe for trend filter' },
-      { key: 'entryTimeframe', label: 'Entry TF', type: 'select', options: TIMEFRAMES, hint: 'Lower timeframe for entries/exits' },
+      {
+        key: 'regimeTimeframe',
+        label: 'Regime TF',
+        type: 'select',
+        options: TIMEFRAMES,
+        hint: 'Higher timeframe for trend filter',
+      },
+      {
+        key: 'entryTimeframe',
+        label: 'Entry TF',
+        type: 'select',
+        options: TIMEFRAMES,
+        hint: 'Lower timeframe for entries/exits',
+      },
     ],
   },
   {
@@ -136,7 +152,11 @@ const paramGroups: { title: string; fields: Field[] }[] = [
     fields: [
       { key: 'emaFast', label: 'EMA fast' },
       { key: 'emaSlow', label: 'EMA slow' },
-      { key: 'minStopDistancePct', label: 'Min stop dist %', hint: 'Volatility floor: skip entries when the stop distance is below this % of price (fee protection)' },
+      {
+        key: 'minStopDistancePct',
+        label: 'Min stop dist %',
+        hint: 'Volatility floor: skip entries when the stop distance is below this % of price (fee protection)',
+      },
     ],
   },
   {
@@ -155,8 +175,16 @@ const paramGroups: { title: string; fields: Field[] }[] = [
   {
     title: 'Position Sizing',
     fields: [
-      { key: 'riskPerTradePct', label: 'Risk / trade %', hint: '% of quote balance risked between entry and stop' },
-      { key: 'maxPositionQuote', label: 'Max position (quote)', hint: 'Hard cap on position size in quote currency; also virtual equity in signal mode' },
+      {
+        key: 'riskPerTradePct',
+        label: 'Risk / trade %',
+        hint: '% of quote balance risked between entry and stop',
+      },
+      {
+        key: 'maxPositionQuote',
+        label: 'Max position (quote)',
+        hint: 'Hard cap on position size in quote currency; also virtual equity in signal mode',
+      },
     ],
   },
 ];

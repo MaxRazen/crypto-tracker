@@ -29,6 +29,7 @@ export class DataProviderService implements OnModuleDestroy {
 
   private subscriptions: Map<string, SubscriptionInfo> = new Map();
   private wsSub: Subscription | null = null;
+  private initQueue: Promise<void> = Promise.resolve();
   private readonly marketUpdate$ = new Subject<KlineEvent>();
 
   constructor(
@@ -49,7 +50,35 @@ export class DataProviderService implements OnModuleDestroy {
    * Seeds historical data then connects the WebSocket pipeline.
    * In idle mode: no WebSocket subscription is established.
    */
-  async initialize(subscriptions: SubscriptionInfo[]): Promise<void> {
+  initialize(subscriptions: SubscriptionInfo[]): Promise<void> {
+    return this.enqueue(() => this.doInitialize(subscriptions));
+  }
+
+  /**
+   * Tear down current streams and re-initialize with new subscriptions.
+   * Called by rule-engine on hot reload.
+   */
+  reinitialize(subscriptions: SubscriptionInfo[]): Promise<void> {
+    return this.enqueue(async () => {
+      this.logger.log('Re-initializing data provider...');
+      this.teardown();
+      await this.doInitialize(subscriptions);
+    });
+  }
+
+  /**
+   * Run (re)initializations one at a time, in call order. Seeding is async,
+   * so overlapping hot reloads could otherwise interleave: both would
+   * subscribe to the kline stream (every tick delivered twice), and an older
+   * reload could resolve last, so its caller indexes an outdated rule set.
+   */
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const run = this.initQueue.then(task);
+    this.initQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async doInitialize(subscriptions: SubscriptionInfo[]): Promise<void> {
     if (this.modeConfig.isIdleMode) {
       this.logger.log('Idle mode: skipping WebSocket subscription');
       return;
@@ -63,16 +92,6 @@ export class DataProviderService implements OnModuleDestroy {
     this.logSubscriptions();
     await this.seedAllHistoricalData();
     this.connectWebSocket();
-  }
-
-  /**
-   * Tear down current streams and re-initialize with new subscriptions.
-   * Called by rule-engine on hot reload.
-   */
-  async reinitialize(subscriptions: SubscriptionInfo[]): Promise<void> {
-    this.logger.log('Re-initializing data provider...');
-    this.teardown();
-    await this.initialize(subscriptions);
   }
 
   /**
@@ -129,6 +148,8 @@ export class DataProviderService implements OnModuleDestroy {
 
     const kline$ = this.binanceWsService.subscribe(streams);
 
+    // A second subscription would deliver every tick twice
+    this.wsSub?.unsubscribe();
     this.wsSub = kline$.subscribe({
       next: (event) => {
         this.marketDataService.updateCandle(

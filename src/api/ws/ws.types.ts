@@ -13,4 +13,5 @@ export type WsOutboundMessage =
   | { type: 'strategy_update'; data: StrategyUpdateEvent }
   | { type: 'strategy_signal'; data: StrategySignalEvent }
   | { type: 'ma_watcher_update'; data: MaWatcherUpdateEvent }
-  | { type: 'ma_cross_signal'; data: MaCrossSignalEvent };
+  | { type: 'ma_cross_signal'; data: MaCrossSignalEvent }
+  | { type: 'heartbeat'; data: { ts: number } };
