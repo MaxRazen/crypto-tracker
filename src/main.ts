@@ -20,23 +20,25 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
-  // Setup Swagger/OpenAPI
-  const config = new DocumentBuilder()
-    .setTitle('Crypto Tracker API')
-    .setDescription('API for cryptocurrency trading rule tracking')
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        description: 'Enter JWT token issued by external auth service',
-      },
-      'JWT-auth',
-    )
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  // Setup Swagger/OpenAPI (public, so opt-in)
+  if (process.env.SWAGGER_UI === 'true') {
+    const config = new DocumentBuilder()
+      .setTitle('Crypto Tracker API')
+      .setDescription('API for cryptocurrency trading rule tracking')
+      .setVersion('1.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          description: 'Enter JWT token issued by external auth service',
+        },
+        'JWT-auth',
+      )
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api', app, document);
+  }
 
   await app.listen(process.env.PORT ?? 3000);
   Logger.log(`Server is running on port ${process.env.PORT ?? 3000}`);

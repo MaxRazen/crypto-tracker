@@ -7,7 +7,6 @@ export class MarketDataService {
   private readonly logger = new Logger(MarketDataService.name);
 
   private readonly MAX_BUFFER_SIZE = 500;
-  private readonly EXCHANGE_ID = 'binance';
 
   /** candle buffers keyed by 'wsSymbol:timeframe', e.g. 'btcusdt:1h' */
   private candleBuffers: Map<string, Candle[]> = new Map();
@@ -35,8 +34,7 @@ export class MarketDataService {
     try {
       await this.ensureMarketsLoaded();
 
-      const exchange = this.exchangeService.getExchange(this.EXCHANGE_ID);
-      const ohlcv = await exchange.fetchOHLCV(
+      const ohlcv = await this.exchangeService.market.fetchOHLCV(
         ccxtSymbol,
         timeframe,
         undefined,
@@ -154,8 +152,7 @@ export class MarketDataService {
 
   private async ensureMarketsLoaded(): Promise<void> {
     if (this.marketsLoaded) return;
-    const exchange = this.exchangeService.getExchange(this.EXCHANGE_ID);
-    await exchange.loadMarkets();
+    await this.exchangeService.market.loadMarkets();
     this.marketsLoaded = true;
   }
 }

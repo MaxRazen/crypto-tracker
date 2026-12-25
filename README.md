@@ -11,8 +11,8 @@
 - [x] Notification service integration
 - [x] Strategy engine — autonomous multi-timeframe trend-pullback (signal/auto modes)
 - [x] MA Watcher — triple-MA crossings bridged into the rule engine
+- [x] Rule representation (live charts)
 - [ ] Rule Engine indicators support
-- [ ] Rule representation as workflow (ref: Vue Flow)
 - [ ] Backtesting harness (plan: `strategy-analysis.md` §7)
 - [ ] Exchange-side stop-loss orders for strategy positions
 
@@ -73,6 +73,10 @@ Or with the Docker image:
 ```bash
 docker run --rm -it ghcr.io/maxrazen/hexnet-crypto node dist/auth/web-auth.cli.js myuser
 ```
+
+### API docs
+
+Swagger (`/api`, `/api-json`) is off by default because it is readable without login. Set `SWAGGER_UI=true` to enable it; `make gen:api` needs it on.
 
 ### Mode
 

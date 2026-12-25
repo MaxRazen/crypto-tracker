@@ -9,10 +9,12 @@
     "preview": "vite preview",
     "lint": "yarn biome lint --write",
     "format": "yarn biome format --write",
-    "gen:api": "openapi-ts"
+    "gen:api": "openapi-ts",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.1",
+    "lightweight-charts": "^5.4.0",
     "tailwindcss": "^4.2.1",
     "vue": "^3.5.13"
   },

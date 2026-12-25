@@ -1,10 +1,18 @@
-import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { ApiOrdersService } from './api.orders.service';
 import { ListExchangeOrdersDto } from './dto/list-exchange-orders.dto';
 import { ListExchangeOrdersResponseDto } from './dto/list-exchange-orders.response.dto';
@@ -13,6 +21,7 @@ import { ListInternalOrdersResponseDto } from './dto/list-local-orders.response.
 
 @ApiTags('orders')
 @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('api/orders')
 export class ApiOrderController {
   constructor(private readonly apiOrdersService: ApiOrdersService) {}

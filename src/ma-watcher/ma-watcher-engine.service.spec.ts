@@ -33,7 +33,7 @@ function setup() {
       return SEED_CLOSES.map((c, i) => [i * MIN, c, c, c, c, 1]);
     }),
   };
-  const exchangeService = { getExchange: () => exchange };
+  const exchangeService = { market: exchange };
   const marketData = new MarketDataService(
     exchangeService as unknown as ExchangeService,
   );

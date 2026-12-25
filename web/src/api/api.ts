@@ -90,6 +90,14 @@ export const api = {
     },
   },
 
+  candles: {
+    /** Oldest first: [timestamp (ms), open, high, low, close, volume] */
+    list(pair: string, timeframe: string, before?: number): Promise<number[][]> {
+      const page = before === undefined ? '' : `&before=${before}`;
+      return request(`/api/candles/${pair}?timeframe=${timeframe}${page}`);
+    },
+  },
+
   account: {
     balance(dto: BalanceDto = {}): Promise<BalanceResponseDto> {
       return request('/api/account/balance', { method: 'POST', body: JSON.stringify(dto) });

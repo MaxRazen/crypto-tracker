@@ -1,10 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Exchange, Ticker, Order, Trade, Balances } from 'ccxt';
+import { binance, Exchange, Ticker, Order, Trade, Balances } from 'ccxt';
 
 @Injectable()
 export class ExchangeService {
   private readonly logger = new Logger(ExchangeService.name);
   private exchanges: Map<string, Exchange> = new Map();
+
+  /**
+   * Public candle data (no API key), always from the real market like the live
+   * price stream. Registered exchanges may be the testnet, whose prices freeze.
+   */
+  readonly market: Exchange = new binance({ options: { defaultType: 'spot' } });
 
   /**
    * Register an exchange instance

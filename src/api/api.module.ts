@@ -13,6 +13,7 @@ import { OrderEntity } from '../order/entities/order.entity';
 import { PositionEntity } from '../order/entities/position.entity';
 import { ApiAccountService } from './account/api.account.service';
 import { ApiAccountController } from './account/api.account.controller';
+import { ApiCandlesController } from './candles/api.candles.controller';
 import { ApiWsGateway } from './ws/api.ws.gateway';
 import { ApiStrategyController } from './strategy/api.strategy.controller';
 import { StrategyModule } from '../strategy/strategy.module';
@@ -34,6 +35,7 @@ import { MaWatcherModule } from '../ma-watcher/ma-watcher.module';
     ApiAccountController,
     ApiStrategyController,
     ApiMaWatcherController,
+    ApiCandlesController,
   ],
   providers: [
     ApiOrdersService,

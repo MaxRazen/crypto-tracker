@@ -45,7 +45,19 @@
             >{{ group.rules.length }}
             rule{{ group.rules.length !== 1 ? 's' : '' }}</span
           >
+          <label class="flex items-center gap-2 text-xs text-secondary">
+            Chart
+            <Toggle v-model="openCharts[group.key]" />
+          </label>
         </div>
+
+        <PairChart
+          v-if="openCharts[group.key]"
+          class="mb-3"
+          :pair="group.pair"
+          :market="group.market"
+          :rules="group.rules"
+        />
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div
@@ -156,11 +168,19 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, onUnmounted } from 'vue';
 import { api } from '../api/api';
 import { useWsStream } from '../composables/useWsStream';
 import RuleFormModal from './RuleFormModal.vue';
 import CurrentPairPrice from './CurrentPairPrice.vue';
+import Toggle from '../components/Toggle.vue';
+
+// Loaded on first open: keeps lightweight-charts out of the main bundle
+const PairChart = defineAsyncComponent({
+  loader: () => import('./PairChart.vue'),
+  loadingComponent: () => 'Loading chart…',
+  errorComponent: () => 'Failed to load the chart. Reload the page to try again.',
+});
 
 const { connect, disconnect } = useWsStream();
 
@@ -170,6 +190,7 @@ const error = ref('');
 const showModal = ref(false);
 const editingRule = ref(null);
 const deleteTarget = ref(null);
+const openCharts = ref({});
 
 const STATUS_ORDER = { active: 0, activated: 1 };
 
