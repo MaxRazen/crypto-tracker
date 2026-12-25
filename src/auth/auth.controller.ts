@@ -10,6 +10,7 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { AuthConfig } from './auth.config';
+import { parseWebAuth, verifyWebAuth } from './web-auth';
 
 class LoginDto {
   username: string;
@@ -31,19 +32,17 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   async login(@Body() dto: LoginDto) {
     const authConfig = this.configService.get<AuthConfig>('auth');
+    const webAuth = parseWebAuth(authConfig?.webAuth);
 
-    if (!authConfig?.webUser || !authConfig?.webPassword) {
+    if (!webAuth) {
       throw new UnauthorizedException('Auth not configured');
     }
 
-    if (
-      dto.username !== authConfig.webUser ||
-      dto.password !== authConfig.webPassword
-    ) {
+    if (!(await verifyWebAuth(webAuth, dto.username, dto.password))) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const payload = { sub: authConfig.webUser, username: authConfig.webUser };
+    const payload = { sub: webAuth.username, username: webAuth.username };
     const accessToken = this.jwtService.sign(payload, {
       expiresIn: authConfig.jwtExpiresIn,
     });

@@ -62,11 +62,16 @@ The SPA is served at `/` when accessing the NestJS server (default port 3000).
 
 ### Auth
 
-Set `WEB_USER` and `WEB_PASSWORD` env vars (default: `admin` / `admin`).
+Requires Node.js 24.7+ (built-in argon2). Set the `WEB_AUTH` env var to `username:salt:hash` (argon2id). There is no default: login is refused until it is set.
 
 ```bash
-export WEB_USER=myuser
-export WEB_PASSWORD=mysecret
+yarn -s auth:hash myuser   # prompts for the password, prints WEB_AUTH=...
+```
+
+Or with the Docker image:
+
+```bash
+docker run --rm -it ghcr.io/maxrazen/hexnet-crypto node dist/auth/web-auth.cli.js myuser
 ```
 
 ### Mode

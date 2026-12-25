@@ -1,5 +1,5 @@
 # --- Frontend ---
-FROM node:22-alpine as frontend
+FROM node:24-alpine as frontend
 USER node
 WORKDIR /home/node/web
 COPY --chown=node:node web/ ./
@@ -10,7 +10,7 @@ RUN yarn build
 
 # --- Backend ---
 
-FROM node:22-alpine as backend
+FROM node:24-alpine as backend
 RUN apk add --no-cache python3 make g++ gcc
 WORKDIR /home/node
 COPY --chown=node:node package.json yarn.lock ./
@@ -21,7 +21,7 @@ RUN yarn install --production --frozen-lockfile --ignore-scripts
 
 # --- Runtime ---
 
-FROM node:22-alpine
+FROM node:24-alpine
 ENV NODE_ENV production
 USER 1000
 WORKDIR /home/node
