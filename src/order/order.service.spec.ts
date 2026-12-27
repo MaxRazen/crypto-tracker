@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
-import { OrderService } from './order.service';
+import { OrderNotFound, RequestTimeout } from 'ccxt';
+import { exchangeClientId, OrderService } from './order.service';
 import { AgentPolicyService } from './agent-policy.service';
 import { OrderRepository } from './order.repository';
 import { ExchangeService } from '../exchange/exchange.service';
@@ -273,6 +274,7 @@ describe('OrderService', () => {
         'buy',
         expect.any(Number),
         100,
+        { clientOrderId: exchangeClientId('rule001-buy-1000') },
       );
     });
 
@@ -290,6 +292,7 @@ describe('OrderService', () => {
         'SOL/USDT',
         'buy',
         expect.any(Number),
+        { clientOrderId: exchangeClientId('rule001-buy-1000') },
       );
     });
 
@@ -313,13 +316,101 @@ describe('OrderService', () => {
     });
   });
 
+  // ─── lost reply ─────────────────────────────────────────────────────────────
+
+  describe('when the reply to a submit is lost', () => {
+    const lookup = { clientOrderId: exchangeClientId('rule001-buy-1000') };
+
+    const submitWithTimeout = async () => {
+      mockExchangeService.getBalance.mockResolvedValue({
+        USDT: { free: 500, used: 0, total: 500 },
+      });
+      setupMarketMock();
+      mockExchangeService.createLimitOrder.mockRejectedValue(
+        new RequestTimeout('timed out'),
+      );
+      const order = await service.placeOrder(buildOrder());
+      expect(order).toMatchObject({ status: 'pending', notional: 500 });
+      expect(order.errorMessage).toContain('timed out');
+      order.submittedAt -= 61_000;
+      return order;
+    };
+
+    it('should save the order as pending before sending it', async () => {
+      mockExchangeService.getBalance.mockResolvedValue({
+        USDT: { free: 500, used: 0, total: 500 },
+      });
+      setupMarketMock();
+      let savedStatus: string;
+      mockOrderRepository.update.mockImplementation(async (o: Order) => {
+        savedStatus = o.status;
+      });
+      mockExchangeService.createLimitOrder.mockImplementation(async () => {
+        expect(savedStatus).toBe('pending');
+        return buildCcxtOrder();
+      });
+
+      const order = await service.placeOrder(buildOrder());
+      expect(order.externalUid).toBe('exchange-id-1');
+    });
+
+    it('should find the order by client id and never send it again', async () => {
+      const order = await submitWithTimeout();
+      mockExchangeService.getOrder.mockResolvedValue(
+        buildCcxtOrder({ status: 'open', filled: 0 }),
+      );
+
+      await service.orderProcessor();
+
+      expect(mockExchangeService.getOrder).toHaveBeenCalledWith(
+        'binance',
+        undefined,
+        'SOL/USDT',
+        lookup,
+      );
+      expect(order).toMatchObject({
+        status: 'pending',
+        externalUid: 'exchange-id-1',
+        errorMessage: null,
+      });
+      expect(mockExchangeService.createLimitOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it('should fail the order only once the exchange says it does not exist', async () => {
+      const order = await submitWithTimeout();
+      mockExchangeService.getOrder.mockRejectedValue(new RequestTimeout('x'));
+      await service.orderProcessor();
+      expect(order.status).toBe('pending');
+
+      mockExchangeService.getOrder.mockRejectedValue(new OrderNotFound('x'));
+      await service.orderProcessor();
+      expect(order.status).toBe('failed');
+    });
+
+    it('should cancel by client id', async () => {
+      await submitWithTimeout();
+      mockExchangeService.cancelOrder.mockResolvedValue(
+        buildCcxtOrder({ status: 'canceled', filled: 0 }),
+      );
+
+      await service.cancelOrder('rule001-buy-1000');
+
+      expect(mockExchangeService.cancelOrder).toHaveBeenCalledWith(
+        'binance',
+        undefined,
+        'SOL/USDT',
+        lookup,
+      );
+    });
+  });
+
   // ─── trackOrder ─────────────────────────────────────────────────────────────
 
   describe('trackOrder', () => {
     const svc = () => service as any;
 
-    it('should return early when order has no externalUid', async () => {
-      const order = buildOrder({ status: 'pending', externalUid: undefined });
+    it('should wait before looking up an order without externalUid', async () => {
+      const order = buildOrder({ status: 'pending', submittedAt: Date.now() });
       await svc().trackOrder(order);
       expect(mockExchangeService.getOrder).not.toHaveBeenCalled();
     });
@@ -745,6 +836,7 @@ describe('OrderService', () => {
         'binance',
         'exchange-id-1',
         'SOL/USDT',
+        {},
       );
       expect(cancelled).toMatchObject({
         status: 'cancelled',

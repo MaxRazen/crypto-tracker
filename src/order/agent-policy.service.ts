@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import agentConfig, { AgentConfig } from './agent.config';
 import { OrderRepository } from './order.repository';
 import { Order } from './order.types';
+import { Rule } from '../rule/rule.types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -44,6 +45,31 @@ export class AgentPolicyService {
       remaining24h: Math.max(0, this.limits.maxDailyNotional - spent24h),
       openOrders: open.filter((o) => o.uid !== excludeUid).length,
     };
+  }
+
+  /**
+   * Why an agent rule may not switch `target` on or off, or null. Checked when
+   * the rule is saved and again when it fires: the target can change between.
+   */
+  checkRuleSwitch(type: 'activate' | 'deactivate', target: Rule) {
+    if (target.locked) {
+      return `denied: ${type} target "${target.uid}" is locked by the owner`;
+    }
+    if (type === 'activate' && target.source !== 'agent') {
+      // Otherwise an agent rule could arm a rule whose orders escape the agent limits
+      return `denied: activate target "${target.uid}" is not an agent rule; take it over with update_rule or set_rule_active first`;
+    }
+    return null;
+  }
+
+  /** Why one more agent rule may not be armed, or null. `except`: uids not to count. */
+  checkActiveRules(rules: Rule[], except: string[]): string | null {
+    const active = rules.filter(
+      (r) => r.active && r.source === 'agent' && !except.includes(r.uid),
+    ).length;
+    return active >= this.limits.maxActiveRules
+      ? `denied: ${active} agent rules are already active; limit is ${this.limits.maxActiveRules}`
+      : null;
   }
 
   /** Returns why the order is refused, or null when it is within limits. */

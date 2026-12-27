@@ -273,7 +273,7 @@ export class McpService {
     const errors = await this.ruleService.validate(rule);
     if (errors.length) return errors;
 
-    const { pairs, maxActiveRules } = this.policy.limits;
+    const { pairs } = this.policy.limits;
     if (!pairs.includes(rule.pair)) {
       errors.push(
         `denied: pair ${rule.pair} is not in the allowlist (${pairs.join(', ') || 'empty'})`,
@@ -285,26 +285,12 @@ export class McpService {
       if (!isRuleActivationAction(action)) continue;
       const target = all.find((r) => r.uid === action.context.ruleUid);
       if (!target || target.uid === rule.uid) continue;
-      if (target.locked) {
-        errors.push(
-          `denied: ${action.type} target "${target.uid}" is locked by the owner`,
-        );
-      } else if (action.type === 'activate' && target.source !== 'agent') {
-        // Otherwise an agent rule could arm a rule whose orders escape the agent limits
-        errors.push(
-          `denied: activate target "${target.uid}" is not an agent rule; take it over with update_rule or set_rule_active first`,
-        );
-      }
+      const denied = this.policy.checkRuleSwitch(action.type, target);
+      if (denied) errors.push(denied);
     }
 
-    const active = all.filter(
-      (r) => r.active && r.source === 'agent' && r.uid !== rule.uid,
-    ).length;
-    if (rule.active && active >= maxActiveRules) {
-      errors.push(
-        `denied: ${active} agent rules are already active; limit is ${maxActiveRules}`,
-      );
-    }
+    const denied = rule.active && this.policy.checkActiveRules(all, [rule.uid]);
+    if (denied) errors.push(denied);
     return errors;
   }
 
@@ -743,7 +729,7 @@ export class McpService {
         scope: 'orders:write',
         write: true,
         description:
-          'Place a market or limit order. Returns the order: status "pending" means it is on the exchange, "failed" comes with errorMessage. Outside live mode returns a dry-run result and places nothing. Repeating a clientOrderId returns the first order instead of placing another.',
+          'Place a market or limit order. Returns the order: status "pending" means it is on the exchange (with an errorMessage: the exchange has not confirmed it yet, do not place it again), "failed" comes with errorMessage. Outside live mode returns a dry-run result and places nothing. Repeating a clientOrderId returns the first order instead of placing another.',
         inputSchema: obj(
           {
             clientOrderId: str(

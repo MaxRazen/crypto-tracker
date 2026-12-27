@@ -14,11 +14,19 @@ import { ConfigType } from '@nestjs/config';
 import { OrderRepository } from './order.repository';
 import { ExchangeService } from '../exchange/exchange.service';
 import { PositionRepository } from './position.repository';
-import { Order as CCXTOrder } from 'ccxt';
+import { Order as CCXTOrder, OperationFailed, OrderNotFound } from 'ccxt';
+import { createHash } from 'crypto';
 import { Subscription } from 'rxjs';
 import { EventService } from '../event/event.service';
 import { OrderActionEvent } from '../event/event.types';
 import { AgentPolicyService } from './agent-policy.service';
+
+// Longer than a request can stay in flight, so "not found" after it is final
+const LOOKUP_DELAY_MS = 60_000;
+
+/** Our id for the order on the exchange. Hashed because Binance allows 36 characters and uids can be longer. */
+export const exchangeClientId = (uid: string): string =>
+  createHash('sha256').update(uid).digest('hex').slice(0, 32);
 
 export type ResolvedOrder = {
   price: number;
@@ -175,11 +183,12 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       const order = this.orders.find((o) => o.uid === uid);
       if (!order) throw new NotFoundException(`No open order with uid ${uid}`);
 
-      if (order.externalUid) {
+      if (order.status === 'pending') {
         const cancelled = await this.exchangeService.cancelOrder(
           this.DEFAULT_EXCHANGE_ID,
           order.externalUid,
           this.normalizeSymbol(order.pair),
+          this.lookupParams(order),
         );
         if (cancelled?.filled > 0) {
           // A partial fill before the cancel still changes the position
@@ -195,6 +204,13 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`Order UID:${uid} cancelled`);
       return order;
     });
+  }
+
+  /** Without the exchange's id (its reply was lost) the order is addressed by ours */
+  private lookupParams(order: Order) {
+    return order.externalUid
+      ? {}
+      : { clientOrderId: exchangeClientId(order.uid) };
   }
 
   /** Submits and cancels run one at a time, so each limit check sees the order before it */
@@ -263,6 +279,13 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
 
       const symbol = this.normalizeSymbol(order.pair);
       const side = order.side;
+      const params = { clientOrderId: exchangeClientId(order.uid) };
+
+      // Saved before sending: if the reply is lost or the app dies, trackOrder
+      // looks the order up by its client id instead of it being sent again
+      order.status = 'pending';
+      order.submittedAt = Date.now();
+      await this.orderRepository.update(order);
 
       let submittedOrder: CCXTOrder;
 
@@ -272,6 +295,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
           symbol,
           side,
           quantity,
+          params,
         );
       } else {
         const price = parseFloat(order.price);
@@ -281,6 +305,7 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
           side,
           quantity,
           price,
+          params,
         );
       }
 
@@ -289,14 +314,17 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
       );
 
       order.externalUid = submittedOrder.id?.toString();
-      order.status = 'pending';
-      order.submittedAt = Date.now();
 
       await this.save(order);
       this.logger.log(`Order UID:${order.uid} submitted to exchange`);
     } catch (error) {
-      order.status = 'failed';
-      order.errorMessage = error.message;
+      if (order.externalUid || error instanceof OperationFailed) {
+        // The exchange has, or may have, the order: it stays pending
+        order.errorMessage = `Not confirmed by the exchange yet, checking: ${error.message}`;
+      } else {
+        order.status = 'failed';
+        order.errorMessage = error.message;
+      }
       await this.save(order);
       this.logger.error(
         `Failed to submit order UID:${order.uid}: ${error.message}`,
@@ -306,7 +334,10 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async trackOrder(order: Order) {
-    if (!order.externalUid) {
+    if (
+      !order.externalUid &&
+      Date.now() - (order.submittedAt ?? 0) < LOOKUP_DELAY_MS
+    ) {
       return;
     }
 
@@ -316,7 +347,15 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         this.DEFAULT_EXCHANGE_ID,
         order.externalUid,
         symbol,
+        this.lookupParams(order),
       );
+
+      if (!order.externalUid) {
+        order.externalUid = submittedOrder.id?.toString();
+        order.errorMessage = null;
+        await this.save(order);
+        this.logger.log(`Order UID:${order.uid} found on exchange`);
+      }
 
       this.logger.debug(
         `Track order uid=${order.uid} pair=${order.pair} status=${submittedOrder.status}`,
@@ -355,6 +394,11 @@ export class OrderService implements OnModuleInit, OnModuleDestroy {
         );
       }
     } catch (error) {
+      if (!order.externalUid && error instanceof OrderNotFound) {
+        order.status = 'failed';
+        order.errorMessage = 'The order never reached the exchange';
+        await this.save(order);
+      }
       this.logger.error(
         `Failed to track order UID:${order.uid}: ${error.message}`,
         error.stack,

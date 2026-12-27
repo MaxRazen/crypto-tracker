@@ -20,6 +20,8 @@ import { DataProviderService } from '../data-provider/data-provider.service';
 import { MarketDataService } from '../data-provider/market-data.service';
 import { IndicatorService } from '../data-provider/indicator.service';
 import { EventService } from '../event/event.service';
+import { ActivityService } from '../activity/activity.service';
+import { AgentPolicyService } from '../order/agent-policy.service';
 import {
   SubscriptionInfo,
   pairToWsSymbol,
@@ -49,12 +51,17 @@ export class RuleEngineService implements OnModuleInit, OnModuleDestroy {
   private marketSub: Subscription | null = null;
   private ruleChangeSub: Subscription | null = null;
 
+  /** One rule switch at a time, so each check sees the switch before it */
+  private switches: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly ruleService: RuleService,
     private readonly dataProviderService: DataProviderService,
     private readonly marketDataService: MarketDataService,
     private readonly indicatorService: IndicatorService,
     private readonly eventService: EventService,
+    private readonly agentPolicy: AgentPolicyService,
+    private readonly activity: ActivityService,
     @Inject(modeConfig.KEY)
     private readonly modeConfig: ModeConfig,
   ) {}
@@ -346,7 +353,7 @@ export class RuleEngineService implements OnModuleInit, OnModuleDestroy {
         this.eventService.emitOrderAction({ rule, action, price, timestamp });
       } else if (isRuleActivationAction(action)) {
         this.eventService.emitRuleActivation({ rule, action, timestamp });
-        this.handleRuleActivation(action);
+        this.handleRuleActivation(rule, action);
       } else if (isNotificationAction(action)) {
         this.eventService.emitNotificationAction({
           rule,
@@ -362,22 +369,55 @@ export class RuleEngineService implements OnModuleInit, OnModuleDestroy {
    * Handle activate/deactivate actions inline: toggle the target rule.
    */
   private handleRuleActivation(
+    rule: Rule,
     action: Extract<RuleAction, { type: 'activate' | 'deactivate' }>,
   ): void {
     const targetUid = action.context.ruleUid;
     const activate = action.type === 'activate';
 
-    this.ruleService
-      .updateRule(targetUid, { active: activate })
-      .then(() =>
+    this.switches = this.switches
+      .then(async () => {
+        const denied = await this.checkAgentSwitch(rule, action);
+        if (denied) {
+          this.logger.warn(`Rule ${rule.uid}: ${denied}`);
+          await this.activity.log('agent_action', {
+            actor: 'engine',
+            ref: rule.uid,
+            data: { action, outcome: 'denied', error: denied },
+          });
+          return;
+        }
+        await this.ruleService.updateRule(targetUid, { active: activate });
         this.logger.log(
           `Rule ${targetUid} ${activate ? 'activated' : 'deactivated'} by action`,
-        ),
-      )
+        );
+      })
       .catch((err) =>
         this.logger.error(
           `Failed to ${action.type} rule ${targetUid}: ${err.message}`,
         ),
       );
+  }
+
+  /** Agent rules stay within the agent limits when they fire, not only when they are saved */
+  private async checkAgentSwitch(
+    rule: Rule,
+    action: Extract<RuleAction, { type: 'activate' | 'deactivate' }>,
+  ): Promise<string | null> {
+    if (rule.source !== 'agent') return null;
+
+    const rules = await this.ruleService.getAllRules();
+    const target = rules.find((r) => r.uid === action.context.ruleUid);
+    if (!target) return `denied: ${action.type} target does not exist`;
+
+    const denied =
+      target.uid !== rule.uid &&
+      this.agentPolicy.checkRuleSwitch(action.type, target);
+    if (denied) return denied;
+
+    // The firing rule has just disarmed itself
+    return action.type === 'activate'
+      ? this.agentPolicy.checkActiveRules(rules, [rule.uid, target.uid])
+      : null;
   }
 }
