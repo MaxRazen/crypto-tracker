@@ -13,14 +13,12 @@
               >
                 Rules
               </button>
-              <!--
               <button
                 :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'strategy' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
                 @click="currentView = 'strategy'"
               >
                 Strategy
               </button>
-              -->
               <button
                 :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'ma-watch' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
                 @click="currentView = 'ma-watch'"
@@ -75,9 +73,7 @@
       <main class="py-6 pb-24 sm:pb-6 flex-1">
         <div class="w-full max-w-6xl mx-auto px-4 sm:px-6">
           <RulesView v-if="currentView === 'rules'" />
-          <!--
           <StrategyView v-if="currentView === 'strategy'" />
-          -->
           <MaWatcherView v-if="currentView === 'ma-watch'" />
           <AgentView v-if="currentView === 'agent'" />
           <ExchangeOrdersView v-if="currentView === 'exchange-orders'" />

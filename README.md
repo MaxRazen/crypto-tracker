@@ -117,7 +117,7 @@ rule (db entity)
 		}>
 	- actions [json] - the list of actions applied once the activators 
 		Array<{
-			type: 'activate' | 'deactivate' | 'buy' | 'sell' | 'notification' | 'alert'
+			type: 'activate' | 'deactivate' | 'buy' | 'sell' | 'notification' | 'alert' | 'run_agent'
 			context: <
 				'activate' | 'deactivated' => {ruleUid: string}
 				'buy' | 'sell' => {
@@ -129,6 +129,7 @@ rule (db entity)
 					}
 				}
 				'notification' | 'alert' => { channel: 'telegram' }
+				'run_agent' => {}
 			>
 		}>
 	- deadlines

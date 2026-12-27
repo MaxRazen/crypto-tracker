@@ -94,6 +94,12 @@
           placeholder="telegram"
         >
       </div>
+
+      <!-- Run agent -->
+      <p v-if="item.type === 'run_agent'" class="text-xs text-secondary mt-2 mb-0">
+        Starts the AI agent about a minute after the rule fires (10 minutes if it is already
+        running) and tells it which rule fired. Needs scheduled runs to be on.
+      </p>
     </div>
     <button
       type="button"
@@ -169,6 +175,8 @@ function ensureContext(item: RuleActionDto): void {
     } satisfies BuySellContext;
   } else if (['notification', 'alert'].includes(item.type)) {
     item.context = { channel: (ctx?.channel as string) || 'telegram' };
+  } else {
+    item.context = {};
   }
 }
 

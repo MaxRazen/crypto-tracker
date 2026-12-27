@@ -96,6 +96,10 @@
             </dd>
           </div>
           <div class="flex items-center justify-between gap-2">
+            <dt class="text-secondary">Run asked for by a rule</dt>
+            <dd class="m-0">{{ due(settings.ruleRunAt) }}</dd>
+          </div>
+          <div class="flex items-center justify-between gap-2">
             <dt class="text-secondary">Last started</dt>
             <dd class="m-0">{{ settings.lastRunAt ? formatTime(settings.lastRunAt) : '—' }}</dd>
           </div>
@@ -120,7 +124,10 @@
       </section>
 
       <!-- Prompt -->
-      <form class="rounded-lg border border-design bg-card p-4 lg:col-span-2" @submit.prevent="save({ prompt })">
+      <form
+        class="rounded-lg border border-design bg-card p-4 lg:col-span-2"
+        @submit.prevent="save({ prompt })"
+      >
         <label for="agent-prompt" class="block text-sm font-semibold text-header mb-3">
           Prompt
         </label>
@@ -131,7 +138,23 @@
           maxlength="20000"
           placeholder="What the agent should do on every run"
           class="input-field font-mono"
+          aria-describedby="agent-prompt-help"
         />
+        <div id="agent-prompt-help" class="text-xs text-secondary mt-2">
+          Placeholders, filled in each time the agent reads the prompt:
+          <ul class="list-disc pl-5 mt-1 mb-0 space-y-0.5">
+            <li><code>&#123;&#123;now&#125;&#125;</code> – current time, UTC</li>
+            <li>
+              <code>&#123;&#123;lastRun&#125;&#125;</code>
+              – when the previous run started, UTC, or “never”
+            </li>
+            <li><code>&#123;&#123;balance:USDT&#125;&#125;</code> – free balance of an asset</li>
+            <li>
+              <code>&#123;&#123;stake&#125;&#125;</code>
+              – maximum per buy order in USDT (ORDER_STAKE)
+            </li>
+          </ul>
+        </div>
         <div class="flex justify-end mt-2">
           <button
             type="submit"

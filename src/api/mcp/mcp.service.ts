@@ -16,6 +16,8 @@ import { Rule, isRuleActivationAction } from '../../rule/rule.types';
 import { OrderService } from '../../order/order.service';
 import { AgentPolicyService } from '../../order/agent-policy.service';
 import { AgentService, NOTE_MAX_LENGTH } from '../../agent/agent.service';
+import { renderPrompt } from '../../agent/prompt-template';
+import orderConfig, { OrderConfig } from '../../order/order.config';
 import { ActivityService } from '../../activity/activity.service';
 import { ActivityKind } from '../../activity/activity.entity';
 import { NotificationService } from '../../notification/notification.service';
@@ -61,7 +63,12 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 const str = (description: string) => ({ type: 'string', description });
 const PAIR = str('Trading pair as BASE-QUOTE, e.g. SOL-USDT');
 const UID = str('Rule uid');
-const SINCE = { type: 'number', description: 'Unix time in milliseconds' };
+const SINCE = {
+  type: ['number', 'string'],
+  description: 'Unix time in milliseconds, or an ISO datetime',
+};
+const toMs = (since: unknown): number | undefined =>
+  Number(since) || Date.parse(String(since)) || undefined;
 const REASON = str(
   'Why you are doing this. Stored in the audit log and sent to the owner.',
 );
@@ -95,13 +102,14 @@ const ACTIONS = {
           'deactivate',
           'notification',
           'alert',
+          'run_agent',
         ],
       },
       context: {
         type: 'object',
         description:
           'buy/sell: {type: "market"|"limit", price?: string (required for limit), quantity: {type: "fixed"|"percent", value: string}}. ' +
-          'activate/deactivate: {ruleUid: string}. notification/alert: {channel: "telegram"}.',
+          'activate/deactivate: {ruleUid: string}. notification/alert: {channel: "telegram"}. run_agent: {}.',
       },
     },
     ['type', 'context'],
@@ -142,12 +150,12 @@ export const MCP_INSTRUCTIONS = `Crypto Tracker: review and manage trading rules
 Start every run with get_overview: it returns the mode, your limits and remaining budget, balances, positions, open orders, active rules, what happened since your last run, when you run next and the latest notes from you and the owner. End a run with write_note so the next run knows what you were doing.
 
 Runs
-- You are started on a schedule set by the owner. Use schedule_run when you need to come back at a specific time. The switch that turns scheduled runs on or off belongs to the owner.
+- You are started on a schedule set by the owner. Use schedule_run when you need to come back at a specific time, or a rule with a run_agent action to come back when the market reaches a condition. The switch that turns scheduled runs on or off belongs to the owner.
 
 Rules
 - A rule watches one pair. When ALL its activators match it triggers once, runs its actions and deactivates itself (one-shot). Re-arm it with set_rule_active.
 - Activators compare a live value with a threshold: type "price" or an indicator like "rsi(14)" / "ema(50)" on closed candles of the given timeframe; side "lte" or "gte".
-- Actions: buy / sell (places an order), activate / deactivate (arms or disarms another rule — use this to chain rules), notification / alert (messages the owner).
+- Actions: buy / sell (places an order), activate / deactivate (arms or disarms another rule — use this to chain rules), notification / alert (messages the owner), run_agent (starts you about a minute later, or about 10 minutes later if you are already running; get_prompt then says which rule fired).
 - Pairs are written BASE-QUOTE (SOL-USDT). Prices and quantities are strings. A fixed quantity is in the base asset; a percent quantity is a share of the free balance.
 - Use validate_rule before create_rule / update_rule: it reports errors and whether the rule would trigger right now.
 - update_rule needs the updatedAt you last read, so you cannot overwrite a change the owner made in the meantime.
@@ -176,6 +184,7 @@ export class McpService {
     private readonly strategyEngine: StrategyEngineService,
     private readonly maWatcherEngine: MaWatcherEngineService,
     @Inject(modeConfig.KEY) private readonly mode: ModeConfig,
+    @Inject(orderConfig.KEY) private readonly orderConfig: OrderConfig,
   ) {
     this.tools = this.buildTools();
   }
@@ -319,7 +328,7 @@ export class McpService {
   }
 
   private async overview(sinceArg: unknown) {
-    const since = Number(sinceArg) || Date.now() - DAY_MS;
+    const since = toMs(sinceArg) ?? Date.now() - DAY_MS;
     const [balances, local, rules, usage, activity, notes, schedule] =
       await Promise.all([
         // The exchange being unreachable should not hide everything else
@@ -453,13 +462,13 @@ export class McpService {
             return this.apiOrders.listInternalOrders({
               pair,
               status,
-              since: Number(since) || Date.now() - 7 * DAY_MS,
+              since: toMs(since) ?? Date.now() - 7 * DAY_MS,
             });
           }
           const result = await this.apiOrders.listExchangeOrders({
             pair,
             status,
-            since: Number(since) || undefined,
+            since: toMs(since),
             computePerformance: performance === true,
           });
           // `info` is the raw exchange payload: large and redundant
@@ -582,7 +591,7 @@ export class McpService {
         }),
         run: ({ since, kinds, limit }) =>
           this.activity.find({
-            since: Number(since) || undefined,
+            since: toMs(since),
             kinds: Array.isArray(kinds)
               ? (kinds.filter((k) => typeof k === 'string') as ActivityKind[])
               : undefined,
@@ -772,11 +781,26 @@ export class McpService {
         scope: 'read',
         readOnly: true,
         description:
-          'The instructions the owner wrote for your scheduled runs. Only the owner can change them.',
+          'The instructions the owner wrote for your scheduled runs. Only the owner can change them. triggeredBy, when present, lists the rules with a run_agent action that fired since the previous run: rule uid, pair, conditions, price and time (unix ms).',
         inputSchema: obj({}),
-        run: async () => ({
-          prompt: (await this.agentService.getSettings()).prompt,
-        }),
+        run: async () => {
+          const { prompt, runTriggers, previousRunAt } =
+            await this.agentService.getSettings();
+          return {
+            prompt: renderPrompt(prompt, {
+              now: new Date(),
+              lastRunAt: previousRunAt,
+              stake: this.orderConfig.stake,
+              balances: /{{\s*balance:/i.test(prompt)
+                ? await this.apiAccount
+                    .balance({})
+                    .then((b) => b.assets)
+                    .catch(() => null)
+                : [],
+            }),
+            triggeredBy: runTriggers ?? undefined,
+          };
+        },
       },
       {
         name: 'write_note',

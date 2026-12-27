@@ -34,7 +34,8 @@ export type RuleAction =
   | { type: 'buy'; context: OrderActionContext }
   | { type: 'sell'; context: OrderActionContext }
   | { type: 'notification'; context: NotificationActionContext }
-  | { type: 'alert'; context: NotificationActionContext };
+  | { type: 'alert'; context: NotificationActionContext }
+  | { type: 'run_agent'; context: Record<string, never> };
 
 // ─── Type Guards ──────────────────────────────────────────
 

@@ -37,14 +37,22 @@ export class NotificationActionContextDto {
 
 export class RuleActionDto {
   @ApiProperty({
-    enum: ['buy', 'sell', 'activate', 'deactivate', 'notification', 'alert'],
+    enum: [
+      'buy',
+      'sell',
+      'activate',
+      'deactivate',
+      'notification',
+      'alert',
+      'run_agent',
+    ],
     example: 'buy',
   })
   type: string;
 
   @ApiProperty({
     description:
-      'Context shape depends on type — buy/sell: OrderActionContextDto; activate/deactivate: RuleActivationContextDto; notification/alert: NotificationActionContextDto',
+      'Context shape depends on type — buy/sell: OrderActionContextDto; activate/deactivate: RuleActivationContextDto; notification/alert: NotificationActionContextDto; run_agent: empty object',
     example: {
       type: 'market',
       price: '50000',
@@ -54,5 +62,6 @@ export class RuleActionDto {
   context:
     | OrderActionContextDto
     | RuleActivationContextDto
-    | NotificationActionContextDto;
+    | NotificationActionContextDto
+    | Record<string, never>;
 }

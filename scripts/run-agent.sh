@@ -35,13 +35,14 @@ output=$(timeout -k 1m 30m docker run --rm --init --pull=always --env-file .env 
   "Call get_prompt on the crypto-tracker MCP server and follow the instructions it returns." \
   2>&1 9>&-)
 status=$?
-((status == 0)) && exit 0
+# Success is reported too, so the backend knows the run is over; its output is not needed
+((status == 0)) && output=
 
 # iconv drops the character that tail may have cut in half
 code=$(tail -c 20000 <<< "$output" | iconv -c -f UTF-8 -t UTF-8 |
   api --data "exitCode=$status" --data-urlencode output@- "$url/api/agent/runs/log")
 [[ $code == 204 ]] || {
-  echo "run-agent: run failed with $status and the log was not accepted (HTTP $code)" >&2
+  echo "run-agent: run ended with $status and the report was not accepted (HTTP $code)" >&2
   printf '%s\n' "$output" >&2
 }
 exit "$status"

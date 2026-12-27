@@ -10,12 +10,14 @@ process.env.BINANCE_API_SECRET = 'x';
 process.env.AGENT_ENABLED = 'true';
 process.env.AGENT_PAIRS = 'SOL-USDT';
 process.env.AGENT_MAX_ORDER_NOTIONAL = '100';
+process.env.ORDER_STAKE = '250';
 
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { ExchangeService } from './../src/exchange/exchange.service';
+import { EventService } from './../src/event/event.service';
 
 const fakeExchange = {
   loadMarkets: async () => ({}),
@@ -371,6 +373,26 @@ describe('App (e2e)', () => {
       prompt: 'Review SOL',
     });
 
+    // Placeholders: stored as written, filled in for the agent
+    const template = '{{now}} | {{lastRun}} | {{balance:USDT}} | {{stake}}';
+    const saved = await web('patch', '/api/agent')
+      .send({ prompt: template })
+      .expect(200);
+    expect(saved.body.prompt).toBe(template);
+    expect((await tool(token, 'get_prompt')).data.prompt).toMatch(
+      /^\d{4}-\d\d-\d\dT[\d:.]+Z \| never \| 1000 \| 250$/,
+    );
+    // What {{lastRun}} renders to works as `since`; "never" means the default
+    for (const [since, expected] of [
+      ['2026-01-01T00:00:00.000Z', Date.parse('2026-01-01T00:00:00Z')],
+      ['never', expect.closeTo(Date.now() - 86_400_000, -5)],
+    ]) {
+      expect(
+        (await tool(token, 'get_overview', { since })).data.activitySince,
+      ).toEqual(expected);
+    }
+    await web('patch', '/api/agent').send({ prompt: 'Review SOL' }).expect(200);
+
     // Notes
     await web('post', '/api/agent/notes').send({ note: '  ' }).expect(400);
     for (let i = 1; i <= 7; i++) {
@@ -409,9 +431,38 @@ describe('App (e2e)', () => {
       runAt,
     });
     await runner('claim').expect(204);
+    // A rule fires just before: the run already planned answers it
+    const wake = rule({
+      uid: 'wake',
+      market: 'binance',
+      actions: [{ type: 'run_agent', context: {} }],
+    });
+    await web('post', '/api/rules').send(wake).expect(201);
+    app.get(EventService).emitRuleTriggered({
+      rule: (await web('get', '/api/rules/wake').expect(200)).body,
+      evaluations: [],
+      price: 89,
+      timestamp: 1,
+    });
     await new Promise((resolve) => setTimeout(resolve, 1050));
     await runner('claim').expect(200);
     await runner('claim').expect(204);
+    expect((await tool(token, 'get_prompt')).data).toEqual({
+      prompt: 'Review SOL',
+      triggeredBy: [
+        {
+          ruleUid: 'wake',
+          pair: 'SOL-USDT',
+          conditions: ['price lte 90 [1h]'],
+          price: 89,
+          at: 1,
+        },
+      ],
+    });
+    await runner('log')
+      .type('form')
+      .send({ exitCode: 0, output: '' })
+      .expect(204);
 
     // A failed run
     await runner('log')

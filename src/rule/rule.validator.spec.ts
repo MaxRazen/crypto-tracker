@@ -27,6 +27,7 @@ const valid = () => ({
     },
     { type: 'activate', context: { ruleUid: 'r2' } },
     { type: 'notification', context: { channel: 'telegram' } },
+    { type: 'run_agent', context: {} },
   ] as any,
 });
 

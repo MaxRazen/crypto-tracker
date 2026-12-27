@@ -92,7 +92,9 @@ export class ApiAgentRunnerController {
 
   @Post('log')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Report the output of a failed run' })
+  @ApiOperation({
+    summary: 'Report that a run ended; the output is kept if it failed',
+  })
   log(@Body() dto: AgentRunLogDto) {
     return this.agent.logRun(dto.exitCode, dto.output);
   }

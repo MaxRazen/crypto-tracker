@@ -315,9 +315,9 @@ export type RuleActivatorDto = {
 };
 
 export type RuleActionDto = {
-  type: 'buy' | 'sell' | 'activate' | 'deactivate' | 'notification' | 'alert';
+  type: 'buy' | 'sell' | 'activate' | 'deactivate' | 'notification' | 'alert' | 'run_agent';
   /**
-   * Context shape depends on type — buy/sell: OrderActionContextDto; activate/deactivate: RuleActivationContextDto; notification/alert: NotificationActionContextDto
+   * Context shape depends on type — buy/sell: OrderActionContextDto; activate/deactivate: RuleActivationContextDto; notification/alert: NotificationActionContextDto; run_agent: empty object
    */
   context: {
     [key: string]: unknown;

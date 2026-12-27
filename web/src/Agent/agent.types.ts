@@ -7,6 +7,8 @@ export interface AgentSettings {
   cronNextAt: number | null;
   /** One-off run on top of the cron */
   runAt: number | null;
+  /** Run asked for by a rule with a run_agent action */
+  ruleRunAt: number | null;
   lastRunAt: number | null;
 }
 

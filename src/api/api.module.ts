@@ -21,6 +21,7 @@ import { ApiMaWatcherController } from './ma-watcher/api.ma-watcher.controller';
 import { MaWatcherModule } from '../ma-watcher/ma-watcher.module';
 import { ConfigModule } from '@nestjs/config';
 import modeConfig from '../config/mode.config';
+import orderConfig from '../order/order.config';
 import { OrderModule } from '../order/order.module';
 import { DataProviderModule } from '../data-provider/data-provider.module';
 import { NotificationModule } from '../notification/notification.module';
@@ -43,6 +44,7 @@ import {
     StrategyModule,
     MaWatcherModule,
     ConfigModule.forFeature(modeConfig),
+    ConfigModule.forFeature(orderConfig),
     OrderModule,
     DataProviderModule,
     NotificationModule,

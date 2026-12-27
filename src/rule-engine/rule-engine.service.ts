@@ -38,6 +38,7 @@ import { ActivatorEvaluation, RuleTriggeredEvent } from '../event/event.types';
  *      - buy/sell        → orderAction$
  *      - activate/deact  → ruleActivation$
  *      - notification    → notificationAction$
+ *      - run_agent       → none, AgentService picks it up from ruleTriggered$
  *   4. React to rule hot-reload events from RuleService.
  */
 @Injectable()

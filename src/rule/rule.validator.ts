@@ -101,9 +101,11 @@ export function validateRule(rule: Partial<Rule>): string[] {
             errors.push(`${at}.context.channel is required`);
           }
           break;
+        case 'run_agent':
+          break;
         default:
           errors.push(
-            `${at}.type must be one of buy, sell, activate, deactivate, notification, alert`,
+            `${at}.type must be one of buy, sell, activate, deactivate, notification, alert, run_agent`,
           );
       }
     });

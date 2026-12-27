@@ -17,6 +17,7 @@ export const ACTION_TYPES = [
   'sell',
   'notification',
   'alert',
+  'run_agent',
   //
 ];
 
