@@ -102,8 +102,25 @@
         </dl>
       </section>
 
+      <AgentNotes ref="notes" />
+
+      <!-- Failed runs -->
+      <section class="rounded-lg border border-design bg-card p-4 min-w-0 lg:col-span-2">
+        <h3 class="text-sm font-semibold text-header m-0 mb-3">Failed runs</h3>
+        <div v-if="!runLogs.length" class="text-sm text-secondary">No failed runs.</div>
+        <details v-for="log in runLogs" :key="log.id" class="border-t border-design py-2">
+          <summary class="text-sm cursor-pointer">
+            {{ formatTime(log.createdAt) }}
+            <span class="text-secondary">· exit code {{ log.exitCode }}</span>
+          </summary>
+          <pre
+            class="mt-2 p-3 rounded bg-semi-dark text-xs overflow-auto max-h-96 whitespace-pre-wrap break-words"
+          >{{ log.output || '(no output)' }}</pre>
+        </details>
+      </section>
+
       <!-- Prompt -->
-      <form class="rounded-lg border border-design bg-card p-4" @submit.prevent="save({ prompt })">
+      <form class="rounded-lg border border-design bg-card p-4 lg:col-span-2" @submit.prevent="save({ prompt })">
         <label for="agent-prompt" class="block text-sm font-semibold text-header mb-3">
           Prompt
         </label>
@@ -125,23 +142,6 @@
           </button>
         </div>
       </form>
-
-      <AgentNotes ref="notes" />
-
-      <!-- Failed runs -->
-      <section class="rounded-lg border border-design bg-card p-4 min-w-0">
-        <h3 class="text-sm font-semibold text-header m-0 mb-3">Failed runs</h3>
-        <div v-if="!runLogs.length" class="text-sm text-secondary">No failed runs.</div>
-        <details v-for="log in runLogs" :key="log.id" class="border-t border-design py-2">
-          <summary class="text-sm cursor-pointer">
-            {{ formatTime(log.createdAt) }}
-            <span class="text-secondary">· exit code {{ log.exitCode }}</span>
-          </summary>
-          <pre
-            class="mt-2 p-3 rounded bg-semi-dark text-xs overflow-auto max-h-96 whitespace-pre-wrap break-words"
-          >{{ log.output || '(no output)' }}</pre>
-        </details>
-      </section>
     </div>
   </div>
 </template>
