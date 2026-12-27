@@ -93,7 +93,7 @@ export type BacktestMetrics = {
   partialTakeProfitCount: number;
 };
 
-/** Acceptance bar before real funds — strategy-analysis.md §5. */
+/** Acceptance bar before real funds — see doc/strategy-engine.md. */
 export const ACCEPTANCE_GATE = {
   minTrades: 100,
   minProfitFactor: 1.3,

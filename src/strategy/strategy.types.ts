@@ -5,7 +5,7 @@ export type StrategyMode = 'signal' | 'auto';
 /**
  * Multi-timeframe trend-pullback strategy parameters.
  * Regime is decided on the higher timeframe, entries/exits on the lower one.
- * See strategy-analysis.md for the rationale behind each default.
+ * See doc/strategy-engine.md for the rationale.
  */
 export type StrategyParams = {
   /** Higher timeframe used for the regime filter (trend direction/strength). */

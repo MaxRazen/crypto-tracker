@@ -19,7 +19,7 @@ import {
 /**
  * Pure decision functions for the trend-pullback strategy.
  * No I/O, no state — the engine service orchestrates, these decide.
- * See strategy-analysis.md for the strategy definition.
+ * See doc/strategy-engine.md for the strategy definition.
  */
 
 // ─── Snapshots ────────────────────────────────────────────

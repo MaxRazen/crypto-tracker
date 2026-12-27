@@ -14,27 +14,20 @@
 - [x] Rule representation (live charts)
 - [x] AI Agent support (MCP)
 - [ ] Rule Engine indicators support
-- [ ] Backtesting harness (plan: `strategy-analysis.md` §7)
+- [x] Backtesting harness (`yarn backtest`)
 - [ ] Exchange-side stop-loss orders for strategy positions
 
 ## Documentation
 
 | Doc | Contents |
 |-----|----------|
-| [`strategy-analysis.md`](strategy-analysis.md) | Strategy research: why trend-following, expectancy vs win rate, fee viability, parameters, backtesting plan |
-| [`doc/strategy-engine.md`](doc/strategy-engine.md) | Strategy engine module: state machine, modes, sizing, API, known limitations |
-| [`doc/ma-watcher.md`](doc/ma-watcher.md) | MA watcher module: states/crossings, rule bridge, action timeframe, usage walkthrough |
-| [`doc/order.md`](doc/order.md) | Order module: lifecycle, fills, positions |
-
-### The three engines
-
-The app runs three independent engines side by side. Each owns a **dedicated** Binance WS connection and candle buffers, so reloading one never disturbs the others:
-
-| Engine | Style | Execution |
-|--------|-------|-----------|
-| Rule engine | Manual — static threshold rules you author | Rule actions (buy/sell/notify/chain) |
-| MA watcher | Semi-manual — MA(7,25,99) crossings supply timing | Re-activates your pre-made one-shot rules |
-| Strategy engine | Autonomous — full trend-pullback strategy | `signal` (virtual) or `auto` (real orders, live mode only) |
+| [`doc/architecture.md`](doc/architecture.md) | Modules, the three engines, how they connect |
+| [`doc/rule-engine.md`](doc/rule-engine.md) | Rules: shape, behaviour, data pipeline |
+| [`doc/order.md`](doc/order.md) | Orders: lifecycle, limits, fills, positions |
+| [`doc/ma-watcher.md`](doc/ma-watcher.md) | MA watcher: crossings, rule bridge, usage walkthrough |
+| [`doc/strategy-engine.md`](doc/strategy-engine.md) | Strategy engine: rationale, state machine, modes, sizing, backtesting, limitations |
+| [`doc/ai-manager.md`](doc/ai-manager.md) | AI agent over MCP: setup, scheduled runs, limits, design decisions |
+| [`doc/ai-manager-prompt.md`](doc/ai-manager-prompt.md) | Starting prompt for the agent |
 
 ## WebUI
 
@@ -43,11 +36,14 @@ The WebUI is a Vue 3 SPA in `web`, served by NestJS in production.
 ### Development
 
 ```bash
+yarn install && yarn --cwd web install
+cp .env.example .env   # set BINANCE_API_KEY / BINANCE_API_SECRET: the app does not start without them
+
 # Terminal 1: NestJS API
 yarn start:dev
 
-# Terminal 2: Vite dev server (proxies /api and /auth to NestJS)
-yarn dev:web
+# Terminal 2: Vite dev server (proxies /api to NestJS on port 3333, the PORT in .env.example)
+make runweb
 ```
 
 Open http://localhost:5173 for the WebUI.
@@ -55,11 +51,12 @@ Open http://localhost:5173 for the WebUI.
 ### Production
 
 ```bash
-yarn build    # Builds web + NestJS
+yarn --cwd web build
+yarn build
 yarn start:prod
 ```
 
-The SPA is served at `/` when accessing the NestJS server (default port 3000).
+The SPA is served at `/` by the NestJS server (`PORT`, default 3000). The Docker image does both builds.
 
 ### Auth
 
@@ -86,7 +83,7 @@ Set `MODE` env var to control runtime behavior:
 | Value   | Description |
 |---------|-------------|
 | `idle`  | No WebSocket subscription, no rules executed, no orders can be created |
-| `plane` | WebSocket subscribed, rules evaluated, but no actions (orders, notifications, rule activations) — logs what would be applied |
+| `plane` | WebSocket subscribed, rules evaluated and deactivated when they fire; orders and notifications are only logged |
 | `live`  | Full functionality, production mode |
 
 ```bash
@@ -94,160 +91,12 @@ export MODE=plane   # Dry-run mode for testing rules
 export MODE=live    # Production
 ```
 
------
+## Deployment
 
-thoughs
+The app runs on a single small VPS, together with the other Hexnet services. The setup is in the `hexnet-deployment` repository, checked out next to this one: Docker Compose behind Traefik (TLS), service `crypto`, at `crypto.hexnet.cc`.
 
-```
-rule (db entity)
-	- uid [int 6 digit]
-	- active [bool] - rule engine only picks up the active rule. inactive rule are bounced
-	- activatedAt [timestamp, nullable] - populated once the rule activated
-	- pair [string] - the symbol of the crypto currency (e.g. SOL-USDT)
-	- market [string] - the exchange name (e.g. binance)
-	- frequency [int] - seconds delay to match the activators
-	- activators_operator [enum: AND, OR]
-	- activators [json] - the list of conditions which need to be matched to apply the actions
-		Array<
-			type: 'price' | string, // symbol price or indicator name
-			side: 'lte' | 'gte',
-			value: string,
-			timeframe: 1m | 3m | 5m | 12m | 15m | 30m | 1h | 4h | 1d,
-			
-		}>
-	- actions [json] - the list of actions applied once the activators 
-		Array<{
-			type: 'activate' | 'deactivate' | 'buy' | 'sell' | 'notification' | 'alert' | 'run_agent'
-			context: <
-				'activate' | 'deactivated' => {ruleUid: string}
-				'buy' | 'sell' => {
-					type: 'limit' | 'market',
-					price: string,
-					quantity: {
-						type: 'fixed' | 'percent',
-						value: string
-					}
-				}
-				'notification' | 'alert' => { channel: 'telegram' }
-				'run_agent' => {}
-			>
-		}>
-	- deadlines
-```
+1. A push to `main` builds `ghcr.io/maxrazen/hexnet-crypto:latest` (`.github/workflows/deploy.yml`). Nothing is built on the VPS.
+2. On the VPS, in the deployment directory: `make pull && make up`.
 
-## Architecture
-
-```mermaid
-graph TD
-    subgraph DP["Data Provider Module"]
-        BWS["BinanceWsService<br/><small>WebSocket kline streams</small>"]
-        MDS["MarketDataService<br/><small>candle buffers + historical seed</small>"]
-        IND["IndicatorService<br/><small>TA-Lib: SMA, EMA, RSI ...</small>"]
-        DPS["DataProviderService<br/><small>orchestrates WS + seeding</small>"]
-        BWS -- "KlineEvent" --> DPS
-        DPS --> MDS
-    end
-
-    subgraph RE["Rule Engine Module"]
-        RES["RuleEngineService<br/><small>evaluate activators,<br/>dispatch actions</small>"]
-    end
-
-    subgraph OM["Order Module"]
-        OS["OrderService<br/><small>place & track orders</small>"]
-    end
-
-    subgraph NM["Notification Module"]
-        NS["NotificationService"]
-    end
-
-    subgraph API["API Module"]
-        REST["REST Endpoints<br/><small>CRUD rules, orders</small>"]
-    end
-
-    subgraph RM["Rule Module"]
-        RS["RuleService"]
-        RR["RuleRepository"]
-        DB[(SQLite)]
-        RS --> RR --> DB
-    end
-
-    REST -- "rules CRUD" --> RS
-    RS -- "onRulesChanged$<br/><small>hot reload</small>" --> RES
-    RES -- "initialize() /<br/>reinitialize()" --> DPS
-    DPS -- "onMarketUpdate$" --> RES
-    RES -- "getClosedCandles()" --> MDS
-    RES -- "calculate()" --> IND
-
-    RES -- "onOrderAction$<br/><small>buy / sell</small>" --> OS
-    RES -- "onRuleActivation$<br/><small>activate / deactivate</small>" --> RS
-    RES -- "onNotificationAction$<br/><small>alert / notification</small>" --> NS
-
-    subgraph SE["Strategy Engine Module"]
-        SES["StrategyEngineService<br/><small>trend-pullback strategy,<br/>own WS + candle buffers</small>"]
-    end
-
-    subgraph MW["MA Watcher Module"]
-        MWS["MaWatcherEngineService<br/><small>MA(7,25,99) crossings,<br/>own WS + candle buffers</small>"]
-    end
-
-    SES -- "market orders (auto mode)" --> OS
-    MWS -- "activate one-shot rule" --> RS
-    REST -- "strategy CRUD" --> SES
-    REST -- "ma-watcher CRUD" --> MWS
-
-    BINANCE["Binance Exchange"] -- "WSS kline streams" --> BWS
-    BINANCE -- "WSS (dedicated)" --> SES
-    BINANCE -- "WSS (dedicated)" --> MWS
-    BINANCE -- "REST fetchOHLCV" --> MDS
-
-    style API fill:#e8f4fd,stroke:#4a90d9
-    style RM fill:#fdf2e8,stroke:#d9944a
-    style DP fill:#e8fde8,stroke:#4ad94a
-    style RE fill:#fde8f4,stroke:#d94a90
-    style OM fill:#f4e8fd,stroke:#904ad9
-    style NM fill:#f0f0f0,stroke:#999,stroke-dasharray: 5 5
-    style SE fill:#fdfde8,stroke:#c9c94a
-    style MW fill:#e8fdfd,stroke:#4ac9c9
-```
-
-### Data pipeline
-
-```mermaid
-sequenceDiagram
-    participant Binance
-    participant WS as BinanceWsService
-    participant MD as MarketDataService
-    participant DP as DataProviderService
-    participant RE as RuleEngineService
-    participant IND as IndicatorService
-    participant ORD as OrderService
-    participant RULE as RuleService
-
-    Note over RE: onModuleInit
-    RE->>RULE: getActiveRules()
-    RULE-->>RE: Rule[]
-    RE->>DP: initialize(subscriptions)
-    DP->>MD: seedHistoricalData() via CCXT REST
-    DP->>WS: subscribe(streams)
-    WS->>Binance: WSS connect
-
-    loop Every kline tick
-        Binance->>WS: kline payload
-        WS->>DP: KlineEvent
-        DP->>MD: updateCandle()
-        DP->>RE: onMarketUpdate$ next
-        RE->>MD: getClosedCandles()
-        RE->>IND: calculate("sma(25)", candles)
-        IND-->>RE: indicator value
-        Note over RE: evaluate activators (AND)
-        alt All activators match
-            RE->>RULE: updateRule(uid, active:false)
-            RE->>ORD: onOrderAction$ (buy/sell)
-            RE->>RULE: onRuleActivation$ (activate/deactivate)
-        end
-    end
-
-    Note over RULE: API mutates a rule
-    RULE->>RE: onRulesChanged$
-    RE->>DP: reinitialize(subscriptions)
-```
+- The container gets only the env vars listed under `crypto.environment` in `docker-compose.yml`, filled from `CRYPTO_*` in `.env`. A new env var has to be added there too.
+- The SQLite file is in the mounted `./data`. Back it up before deploying an entity change: the schema is altered on start.

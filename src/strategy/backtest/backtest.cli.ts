@@ -10,7 +10,7 @@ import { BacktestResult, DEFAULT_BACKTEST_COSTS } from './backtest.types';
 
 /**
  * Backtest CLI — replays historical Binance klines through the live strategy
- * decision path (strategy-logic.ts). See strategy-analysis.md §7.
+ * decision path (strategy-logic.ts). See doc/strategy-engine.md.
  *
  *   yarn backtest --pair BTC-USDT --from 2025-07-01
  *   yarn backtest --pair BTC-USDT,ETH-USDT --from 2025-07-01 --to 2026-07-01 \

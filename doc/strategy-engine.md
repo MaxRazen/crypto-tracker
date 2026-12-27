@@ -1,6 +1,6 @@
 # Strategy Engine Module
 
-Runs the multi-timeframe trend-pullback strategy autonomously, alongside (and fully independent of) the manual rule engine. Research, rationale, and the backtesting plan live in [`../strategy-analysis.md`](../strategy-analysis.md).
+Runs the multi-timeframe trend-pullback strategy autonomously, alongside (and fully independent of) the manual rule engine.
 
 Source: `src/strategy/` · UI: **Strategy** tab · API: `/api/strategy` (Swagger tag `strategy`)
 
@@ -11,6 +11,14 @@ Source: `src/strategy/` · UI: **Strategy** tab · API: `/api/strategy` (Swagger
 ### The strategy in one paragraph
 
 Trend direction is decided on a higher timeframe (default **1h**: EMA50 > EMA200, ADX ≥ 22, RSI > 50); entries are timed on a lower timeframe (default **15m**: EMA9 crossing above EMA21 on a closed candle); risk is controlled by ATR (initial stop at entry − 2×ATR, Supertrend trailing, partial take-profit at +1.5R with a breakeven stop move, regime and time exits). A volatility floor (`minStopDistancePct`, default 0.8%) skips entries whose stop distance wouldn't clear round-trip fees — quiet-market trades are the ones that turn expectancy negative.
+
+### Why this strategy
+
+- **Trend following, not mean reversion.** Loss prevention comes first. Mean reversion wins more often (60–90%) but hides rare, very large losses; trend following wins 40–55% of trades with losses capped by the stop.
+- **Judge it by expectancy, not win rate**, and over 100 trades, not a week. Losing streaks of 5–10 trades are normal and no reason to switch it off.
+- **Higher-timeframe filter plus ADX.** EMA crossovers lose money in sideways markets; the regime filter is there to skip them.
+- **15m entries, not 5m.** At 0.1% fee per side the average 5m move barely covers the round trip.
+- **Liquid majors only** (BTC, ETH, perhaps SOL, BNB). Spread and slippage eat a small edge on low caps.
 
 ### State machine (per pair)
 
@@ -50,7 +58,7 @@ The module registers its **own** `BinanceWsService` and `MarketDataService` inst
 |------|----------------|
 | `strategy.types.ts` | Params (with defaults), state, snapshot, signal types |
 | `strategy-indicators.ts` | talib wrappers (SMA/EMA/RSI + ATR/ADX with H/L/C input), Supertrend, `crossedAbove` |
-| `strategy-logic.ts` | **Pure** decision functions — regime, entry, exit chain, trailing stop, sizing. No I/O; unit-tested; reused verbatim by the future backtester |
+| `strategy-logic.ts` | **Pure** decision functions — regime, entry, exit chain, trailing stop, sizing. No I/O; unit-tested; reused verbatim by the backtester |
 | `strategy-engine.service.ts` | Orchestration: seeding, WS wiring, state machine, order placement, snapshot/signal emission |
 | `strategy.repository.ts`, `entities/strategy.entity.ts` | Persistence (`strategies` table, pair-keyed) |
 | `backtest/backtest-data.service.ts` | Historical kline fetch via CCXT (paginated, public endpoints) with a JSON cache under `.data/backtest/` |
@@ -104,11 +112,11 @@ Fidelity model (documented in `backtest/backtest-runner.ts`):
 - Intra-candle stops: if a candle's low touches the stop, the exit fills at the stop level — or the open when the candle gapped below it (worst of stop/open) — minus slippage. When stop and partial-TP are both hit inside one candle, the stop wins.
 - Regime/time exits evaluate on candle closes (live checks every tick).
 
-The report prints the acceptance gate from `strategy-analysis.md` §5: **≥100 trades, profit factor > 1.3 after costs, max drawdown < 25%** — do not fund a parameter set that fails it.
+The report prints the acceptance gate: **≥100 trades, profit factor > 1.3 after costs, max drawdown < 25%** — do not fund a parameter set that fails it. Then run it for 2–4 weeks without real orders (results within ~20% of the backtest) before going live with a small `riskPerTradePct`, e.g. 0.25.
 
 ## Known v1 limitations
 
 - **Stops are engine-side, not exchange-side.** No STOP_LOSS_LIMIT rests on Binance; if the app is down, the position is unprotected. Top priority for the next iteration.
 - Auto-mode entries assume the market order fills at signal price; actual average fill is not reconciled back into position state.
-- No daily-loss circuit breaker or cross-pair concurrent-position cap (one position per pair is enforced).
-- No backtester yet — plan in `strategy-analysis.md` §7; the pure `strategy-logic.ts` split was made specifically so the backtester replays the exact live code path.
+- No daily-loss circuit breaker (idea: stop for 24h after −3% of equity) or cross-pair concurrent-position cap (idea: 2–3). One position per pair is enforced.
+- The backtester has no parameter sweep. Idea: a grid over `adxEntryMin` (18–28), `atrStopMultiplier` (1.5–3) and `minStopDistancePct` (0.5–1.2), tuned on 9 months and validated on the next 3; reject sets that win only on the first part.

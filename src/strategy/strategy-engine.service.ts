@@ -43,7 +43,7 @@ import {
 
 /**
  * StrategyEngineService runs the multi-timeframe trend-pullback strategy
- * (see strategy-analysis.md) independently of the manual rule engine.
+ * (see doc/strategy-engine.md) independently of the manual rule engine.
  *
  * It owns its own Binance WS connection and candle buffers (module-scoped
  * BinanceWsService/MarketDataService instances) so rule-engine hot reloads
