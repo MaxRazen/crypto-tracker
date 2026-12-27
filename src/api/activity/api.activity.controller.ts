@@ -19,7 +19,7 @@ export class ApiActivityController {
   @Get()
   @ApiOperation({
     summary:
-      'Audit trail, newest first: rule triggers, order status changes, rule edits, agent actions and agent journal notes',
+      'Audit trail, newest first: rule triggers, order status changes, rule edits, agent actions and old journal notes',
   })
   @ApiQuery({ name: 'since', required: false, description: 'Unix time, ms' })
   @ApiQuery({

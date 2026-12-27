@@ -28,6 +28,11 @@ import { McpController } from './mcp/mcp.controller';
 import { ApiActivityController } from './activity/api.activity.controller';
 import { McpService } from './mcp/mcp.service';
 import { MarketQueryService } from './mcp/market-query.service';
+import { AgentModule } from '../agent/agent.module';
+import {
+  ApiAgentController,
+  ApiAgentRunnerController,
+} from './agent/api.agent.controller';
 
 @Module({
   imports: [
@@ -41,6 +46,7 @@ import { MarketQueryService } from './mcp/market-query.service';
     OrderModule,
     DataProviderModule,
     NotificationModule,
+    AgentModule,
   ],
   controllers: [
     ApiOrderController,
@@ -51,6 +57,8 @@ import { MarketQueryService } from './mcp/market-query.service';
     ApiCandlesController,
     McpController,
     ApiActivityController,
+    ApiAgentController,
+    ApiAgentRunnerController,
   ],
   providers: [
     ApiOrdersService,

@@ -29,6 +29,9 @@ import { ValidationPipe } from '@nestjs/common';
 import { ActivityModule } from './activity/activity.module';
 import { ActivityEntity } from './activity/activity.entity';
 import { AgentTokenEntity } from './auth/agent-token.entity';
+import { AgentSettingsEntity } from './agent/entities/agent-settings.entity';
+import { AgentNoteEntity } from './agent/entities/agent-note.entity';
+import { AgentRunLogEntity } from './agent/entities/agent-run-log.entity';
 
 @Module({
   imports: [
@@ -50,6 +53,9 @@ import { AgentTokenEntity } from './auth/agent-token.entity';
           MaWatcherEntity,
           ActivityEntity,
           AgentTokenEntity,
+          AgentSettingsEntity,
+          AgentNoteEntity,
+          AgentRunLogEntity,
         ],
         synchronize: true, // Set to false in production and use migrations
         logging: false,

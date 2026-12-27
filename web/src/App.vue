@@ -13,17 +13,25 @@
               >
                 Rules
               </button>
+              <!--
               <button
                 :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'strategy' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
                 @click="currentView = 'strategy'"
               >
                 Strategy
               </button>
+              -->
               <button
                 :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'ma-watch' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
                 @click="currentView = 'ma-watch'"
               >
                 MA Watch
+              </button>
+              <button
+                :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'agent' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
+                @click="currentView = 'agent'"
+              >
+                Agent
               </button>
               <button
                 :class="['px-3 py-1.5 text-sm font-medium rounded transition-colors', currentView === 'internal-orders' ? 'bg-active-menu text-default' : 'nav-btn-inactive']"
@@ -67,8 +75,11 @@
       <main class="py-6 pb-24 sm:pb-6 flex-1">
         <div class="w-full max-w-6xl mx-auto px-4 sm:px-6">
           <RulesView v-if="currentView === 'rules'" />
+          <!--
           <StrategyView v-if="currentView === 'strategy'" />
+          -->
           <MaWatcherView v-if="currentView === 'ma-watch'" />
+          <AgentView v-if="currentView === 'agent'" />
           <ExchangeOrdersView v-if="currentView === 'exchange-orders'" />
           <InternalOrdersView v-if="currentView === 'internal-orders'" />
           <ToolsView v-if="currentView === 'tools'" />
@@ -83,7 +94,7 @@
         <button
           v-for="item in mobileNav"
           :key="item.view"
-          :class="['flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-xs font-medium transition-colors', currentView === item.view ? 'text-default' : 'text-secondary']"
+          :class="['flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-medium transition-colors', currentView === item.view ? 'text-default' : 'text-secondary']"
           @click="currentView = item.view"
         >
           <span class="text-base font-bold font-mono leading-none">{{ item.shortcut }}</span>
@@ -101,6 +112,7 @@ import LoginView from './Login/LoginView.vue';
 import RulesView from './Rules/RulesView.vue';
 import StrategyView from './Strategy/StrategyView.vue';
 import MaWatcherView from './MaWatcher/MaWatcherView.vue';
+import AgentView from './Agent/AgentView.vue';
 import ExchangeOrdersView from './Orders/ExchangeOrdersView.vue';
 import InternalOrdersView from './Orders/InternalOrdersView.vue';
 import ToolsView from './Tools/ToolsView.vue';
@@ -110,6 +122,7 @@ type Page =
   | 'rules'
   | 'strategy'
   | 'ma-watch'
+  | 'agent'
   | 'exchange-orders'
   | 'internal-orders'
   | 'account'
@@ -120,8 +133,9 @@ const currentView = ref<Page>('rules');
 
 const mobileNav = [
   { view: 'rules' as const, shortcut: 'R', label: 'Rules' },
-  { view: 'strategy' as const, shortcut: 'S', label: 'Strategy' },
+  // { view: 'strategy' as const, shortcut: 'S', label: 'Strategy' },
   { view: 'ma-watch' as const, shortcut: 'M', label: 'MA' },
+  { view: 'agent' as const, shortcut: 'AI', label: 'Agent' },
   { view: 'internal-orders' as const, shortcut: 'O', label: 'Orders' },
   { view: 'exchange-orders' as const, shortcut: 'EO', label: 'ExOrders' },
   { view: 'account' as const, shortcut: 'A', label: 'Account' },

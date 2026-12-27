@@ -106,7 +106,8 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Mint a long-lived token for an AI agent (valid for /mcp only)',
+    summary:
+      'Mint a long-lived token for an AI agent (valid for /mcp and /api/agent/runs only)',
     description: 'The token is returned once and never stored.',
   })
   async createAgentToken(@Body() dto: CreateAgentTokenDto) {

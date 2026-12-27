@@ -15,6 +15,7 @@ import { RuleService } from '../../rule/rule.service';
 import { Rule, isRuleActivationAction } from '../../rule/rule.types';
 import { OrderService } from '../../order/order.service';
 import { AgentPolicyService } from '../../order/agent-policy.service';
+import { AgentService, NOTE_MAX_LENGTH } from '../../agent/agent.service';
 import { ActivityService } from '../../activity/activity.service';
 import { ActivityKind } from '../../activity/activity.entity';
 import { NotificationService } from '../../notification/notification.service';
@@ -138,7 +139,10 @@ const ORDER_REQUIRED = ['pair', 'side', 'type', 'quantity'];
 
 export const MCP_INSTRUCTIONS = `Crypto Tracker: review and manage trading rules and orders on a spot exchange account.
 
-Start every run with get_overview: it returns the mode, your limits and remaining budget, balances, positions, open orders, active rules, what happened since your last run and your own journal notes. End a run with write_journal so the next run knows what you were doing.
+Start every run with get_overview: it returns the mode, your limits and remaining budget, balances, positions, open orders, active rules, what happened since your last run, when you run next and the latest notes from you and the owner. End a run with write_note so the next run knows what you were doing.
+
+Runs
+- You are started on a schedule set by the owner. Use schedule_run when you need to come back at a specific time. The switch that turns scheduled runs on or off belongs to the owner.
 
 Rules
 - A rule watches one pair. When ALL its activators match it triggers once, runs its actions and deactivates itself (one-shot). Re-arm it with set_rule_active.
@@ -167,6 +171,7 @@ export class McpService {
     private readonly apiAccount: ApiAccountService,
     private readonly market: MarketQueryService,
     private readonly activity: ActivityService,
+    private readonly agentService: AgentService,
     private readonly notifications: NotificationService,
     private readonly strategyEngine: StrategyEngineService,
     private readonly maWatcherEngine: MaWatcherEngineService,
@@ -315,7 +320,7 @@ export class McpService {
 
   private async overview(sinceArg: unknown) {
     const since = Number(sinceArg) || Date.now() - DAY_MS;
-    const [balances, local, rules, usage, activity, journal] =
+    const [balances, local, rules, usage, activity, notes, schedule] =
       await Promise.all([
         // The exchange being unreachable should not hide everything else
         this.apiAccount
@@ -335,7 +340,8 @@ export class McpService {
           ],
           limit: 50,
         }),
-        this.activity.find({ kinds: ['journal'], limit: 5 }),
+        this.agentService.listNotes(6),
+        this.agentService.getSchedule(),
       ]);
     const active = rules.filter((r) => r.active);
 
@@ -373,7 +379,8 @@ export class McpService {
       maWatchers: this.maWatcherEngine.getSnapshots(),
       activitySince: since,
       activity,
-      journal,
+      notes,
+      schedule,
     };
   }
 
@@ -386,7 +393,7 @@ export class McpService {
         scope: 'read',
         readOnly: true,
         description:
-          'Call this first in every run. Mode, your limits and remaining budget, balances, open positions and orders, active rules (compact), activity since a timestamp (default: last 24h), your last journal notes and the server time.',
+          'Call this first in every run. Mode, your limits and remaining budget, balances, open positions and orders, active rules (compact), activity since a timestamp (default: last 24h), the last 6 notes from you and the owner, your schedule and the server time.',
         inputSchema: obj({ since: SINCE }),
         run: ({ since }) => this.overview(since),
       },
@@ -556,7 +563,7 @@ export class McpService {
         scope: 'read',
         readOnly: true,
         description:
-          'What happened, newest first: rule triggers, order status changes and fills, rule edits by the owner, your own actions (with outcome) and journal notes.',
+          'What happened, newest first: rule triggers, order status changes and fills, rule edits by the owner, and your own actions (with outcome). "journal" holds notes from before write_note existed.',
         inputSchema: obj({
           since: SINCE,
           kinds: {
@@ -761,22 +768,68 @@ export class McpService {
         },
       },
       {
-        name: 'write_journal',
+        name: 'get_prompt',
+        scope: 'read',
+        readOnly: true,
+        description:
+          'The instructions the owner wrote for your scheduled runs. Only the owner can change them.',
+        inputSchema: obj({}),
+        run: async () => ({
+          prompt: (await this.agentService.getSettings()).prompt,
+        }),
+      },
+      {
+        name: 'write_note',
         scope: 'read',
         description:
-          'Leave a note for your next run (what you are watching, what you plan to revisit). get_overview returns the last 5.',
-        inputSchema: obj({ note: { type: 'string', maxLength: 2000 } }, [
-          'note',
-        ]),
-        run: async ({ note }, agent) => {
-          if (typeof note !== 'string' || !note.trim() || note.length > 2000) {
-            throw new BadRequestException('note must be 1-2000 characters');
+          'Leave a note for your next run and the owner (what you are watching, what you plan to revisit). get_overview returns the last 6.',
+        inputSchema: obj(
+          { note: { type: 'string', maxLength: NOTE_MAX_LENGTH } },
+          ['note'],
+        ),
+        run: ({ note }) => {
+          if (
+            typeof note !== 'string' ||
+            !note.trim() ||
+            note.length > NOTE_MAX_LENGTH
+          ) {
+            throw new BadRequestException(
+              `note must be 1-${NOTE_MAX_LENGTH} characters`,
+            );
           }
-          await this.activity.log('journal', {
-            actor: agent.name,
-            data: { note },
-          });
-          return { saved: true };
+          return this.agentService.addNote(note.trim(), 'agent');
+        },
+      },
+      {
+        name: 'schedule_run',
+        scope: 'read',
+        write: true,
+        description:
+          'Schedule your next run. runAt adds a single extra run and replaces the previous runAt; prefer it. cron replaces the recurring schedule the owner relies on. Returns the resulting schedule; with enabled: false the owner has switched runs off and nothing will start.',
+        inputSchema: obj(
+          {
+            runAt: str(
+              'One-off run: ISO datetime with an offset, e.g. 2026-12-28T15:00:00Z',
+            ),
+            cron: str(
+              'Recurring runs: 5-field cron expression in UTC, e.g. "0 8 * * *"',
+            ),
+            reason: REASON,
+          },
+          ['reason'],
+        ),
+        run: async ({ runAt, cron }) => {
+          const given = [runAt, cron].filter((v) => v !== undefined);
+          if (
+            !given.length ||
+            given.some((v) => typeof v !== 'string' || !v.trim())
+          ) {
+            throw new BadRequestException(
+              'pass runAt, cron or both, as non-empty strings',
+            );
+          }
+          await this.agentService.updateSettings({ runAt, cron });
+          return this.agentService.getSchedule();
         },
       },
     ];

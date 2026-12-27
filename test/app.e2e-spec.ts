@@ -186,7 +186,7 @@ describe('App (e2e)', () => {
       await rpc(token, 'tools/list').expect(200)
     ).body.result.tools.map((t: any) => t.name);
     expect(names).toContain('get_overview');
-    expect(names).toContain('write_journal');
+    expect(names).toContain('write_note');
     expect(names).not.toContain('create_rule');
     expect(names).not.toContain('place_order');
 
@@ -329,7 +329,7 @@ describe('App (e2e)', () => {
     ).toContain('price');
 
     // Memory
-    await tool(token, 'write_journal', { note: 'revisit SOL' });
+    await tool(token, 'write_note', { note: 'revisit SOL' });
     const overview = (await tool(token, 'get_overview')).data;
     expect(overview).toMatchObject({ mode: 'idle', ordersAreDryRun: true });
     expect(overview.limits).toMatchObject({
@@ -337,7 +337,10 @@ describe('App (e2e)', () => {
       maxOrderNotional: 100,
       remaining24h: 300,
     });
-    expect(overview.journal[0].data.note).toBe('revisit SOL');
+    expect(overview.notes[0]).toMatchObject({
+      note: 'revisit SOL',
+      actor: 'agent',
+    });
     const actions = (
       await tool(token, 'get_activity', { kinds: ['agent_action'] })
     ).data;
@@ -349,5 +352,82 @@ describe('App (e2e)', () => {
     // Revocation is immediate
     await web('delete', `/api/auth/agent-tokens/${jti}`).expect(204);
     await rpc(token, 'ping').expect(401);
+  });
+
+  it('shares the prompt, notes and schedule between the admin and the agent', async () => {
+    const { token } = await mintToken(['read']);
+    const runner = (path: string) =>
+      http
+        .post(`/api/agent/runs/${path}`)
+        .set('Authorization', `Bearer ${token}`);
+    const reason = 'e2e';
+
+    // Prompt: written by the admin, read by the agent
+    await web('patch', '/api/agent').send({ enabled: true }).expect(400);
+    await web('patch', '/api/agent')
+      .send({ prompt: 'Review SOL', enabled: true, cron: '0 8 * * *' })
+      .expect(200);
+    expect((await tool(token, 'get_prompt')).data).toEqual({
+      prompt: 'Review SOL',
+    });
+
+    // Notes
+    await web('post', '/api/agent/notes').send({ note: '  ' }).expect(400);
+    for (let i = 1; i <= 7; i++) {
+      await web('post', '/api/agent/notes')
+        .send({ note: `n${i}` })
+        .expect(201);
+    }
+    const [newest, second] = (await web('get', '/api/agent/notes').expect(200))
+      .body;
+    expect(newest).toMatchObject({ note: 'n7', actor: 'user' });
+    await web('patch', `/api/agent/notes/${newest.id}`)
+      .send({ note: 'edited' })
+      .expect(204);
+    await web('patch', '/api/agent/notes/9999').send({ note: 'x' }).expect(404);
+    await web('delete', `/api/agent/notes/${second.id}`).expect(204);
+    const { notes } = (await tool(token, 'get_overview')).data;
+    expect(notes.map((n: any) => n.note)).toEqual([
+      'edited',
+      'n5',
+      'n4',
+      'n3',
+      'n2',
+      'n1',
+    ]);
+
+    // Schedule
+    expect((await tool(token, 'schedule_run', { reason })).isError).toBe(true);
+    const runAt = Date.now() + 1000;
+    const scheduled = await tool(token, 'schedule_run', {
+      runAt: new Date(runAt).toISOString(),
+      reason,
+    });
+    expect(scheduled.data).toMatchObject({
+      enabled: true,
+      cron: '0 8 * * *',
+      runAt,
+    });
+    await runner('claim').expect(204);
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    await runner('claim').expect(200);
+    await runner('claim').expect(204);
+
+    // A failed run
+    await runner('log')
+      .type('form')
+      .send({ exitCode: 125, output: 'docker: no such image\n100% + é' })
+      .expect(204);
+    const logs = (await web('get', '/api/agent/run-logs').expect(200)).body;
+    expect(logs).toEqual([
+      expect.objectContaining({
+        exitCode: 125,
+        output: 'docker: no such image\n100% + é',
+      }),
+    ]);
+    await http
+      .get('/api/agent')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(401);
   });
 });

@@ -15,6 +15,12 @@ import type {
   UpdateStrategyPayload,
 } from '../Strategy/strategy.types';
 import type {
+  AgentNote,
+  AgentRunLog,
+  AgentSettings,
+  UpdateAgentSettingsPayload,
+} from '../Agent/agent.types';
+import type {
   CreateMaWatcherPayload,
   MaWatcherSnapshot,
   UpdateMaWatcherPayload,
@@ -152,6 +158,30 @@ export const api = {
     },
     delete(pair: string): Promise<void> {
       return request(`/api/ma-watcher/${pair}`, { method: 'DELETE' });
+    },
+  },
+
+  agent: {
+    settings(): Promise<AgentSettings> {
+      return request('/api/agent');
+    },
+    updateSettings(payload: UpdateAgentSettingsPayload): Promise<AgentSettings> {
+      return request('/api/agent', { method: 'PATCH', body: JSON.stringify(payload) });
+    },
+    notes(): Promise<AgentNote[]> {
+      return request('/api/agent/notes');
+    },
+    addNote(note: string): Promise<AgentNote> {
+      return request('/api/agent/notes', { method: 'POST', body: JSON.stringify({ note }) });
+    },
+    updateNote(id: number, note: string): Promise<void> {
+      return request(`/api/agent/notes/${id}`, { method: 'PATCH', body: JSON.stringify({ note }) });
+    },
+    deleteNote(id: number): Promise<void> {
+      return request(`/api/agent/notes/${id}`, { method: 'DELETE' });
+    },
+    runLogs(): Promise<AgentRunLog[]> {
+      return request('/api/agent/run-logs');
     },
   },
 };

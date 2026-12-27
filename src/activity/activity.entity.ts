@@ -5,9 +5,9 @@ export type ActivityKind =
   | 'order_status'
   | 'rule_edit'
   | 'agent_action'
-  | 'journal';
+  | 'journal'; // no longer written, replaced by agent_notes; old rows stay readable
 
-/** One log for everything a scheduled agent needs to catch up on: triggers, fills, edits, its own actions and notes. */
+/** One log for everything a scheduled agent needs to catch up on: triggers, fills, edits and its own actions. */
 @Entity('activity')
 export class ActivityEntity {
   @PrimaryGeneratedColumn()
