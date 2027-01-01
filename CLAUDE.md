@@ -4,14 +4,6 @@ Personal crypto trading app for Binance spot. It watches prices, fires user-writ
 
 NestJS 10 + TypeORM/SQLite in `src/`, Vue 3 + Vite + Tailwind in `web/` (separate `package.json`). Node 24, yarn.
 
-## Commands
-
-- `yarn start:dev` (API), `make runweb` (WebUI on :5173)
-- `yarn test`, `yarn test:e2e`, `yarn --cwd web test`
-- `yarn build`, `yarn --cwd web build` (the web build also type-checks)
-- `make lint` formats and rewrites files
-- `make gen:api` regenerates `web/src/api/gen` (do not edit by hand); needs the API running with `SWAGGER_UI=true`
-
 ## Rules
 
 - REST and MCP share the service layer. Validation and order limits belong there, not in `src/api/`.

@@ -4,7 +4,7 @@ An external AI agent connects to the app over MCP, reviews rules and orders, edi
 
 ## Set up
 
-1. Set the limits in `.env` (all listed in `.env.example`) and restart. On the VPS they also have to be listed in the compose file, see [Deployment](../README.md#deployment). `AGENT_ENABLED` defaults to off and `AGENT_PAIRS` to empty, so a fresh install lets the agent read and nothing else.
+1. Set the limits in `.env` (all listed in `.env.example`) and restart. On the VPS they also have to be listed in the compose file, see [Deployment](../README.md#deployment). `AGENT_ENABLED` defaults to off, so a fresh install lets the agent read and nothing else.
 2. Mint a token with your web login. The token is shown once.
 
    ```bash
@@ -104,22 +104,20 @@ On the Agent page, "waiting for runner" next to a time means it is due but not p
 | Limit | Env var | Default |
 |-------|---------|---------|
 | Kill switch | `AGENT_ENABLED` | off |
-| Pair allowlist | `AGENT_PAIRS` | empty |
+| Pair allowlist; set but empty = none | `AGENT_PAIRS` | SOL, XRP, ETH, GRAM and BTC, each `-USDT` |
 | Max notional per order | `AGENT_MAX_ORDER_NOTIONAL` | 100 |
-| Max notional per 24h | `AGENT_MAX_DAILY_NOTIONAL` | 300 |
 | Max open agent orders | `AGENT_MAX_OPEN_ORDERS` | 3 |
-| Max active agent rules | `AGENT_MAX_ACTIVE_RULES` | 10 |
-| Limit price band, ±% of last price | `AGENT_PRICE_BAND_PCT` | 5 |
 | Market orders | `AGENT_ALLOW_MARKET_ORDERS` | allowed |
 
 - Order limits are checked in `OrderService` right before an order is sent to the exchange, so they also cover orders fired later by a rule. A refused order is stored as `failed` with the reason.
 - An order counts as the agent's when the agent placed it, or when it comes from a rule with `source = agent`. A rule becomes `agent` when the agent creates it, updates it or arms it. An agent rule cannot arm a rule that is not an agent rule.
-- Agent orders are priced from the exchange ticker, not from the price the agent supplied.
+- Market orders are valued at the exchange ticker price, limit orders at their limit price. A limit sell below the market is valued at the ticker price, because that is about what it fills at.
+- There is no limit on the agent's total per day or on its number of rules.
 - The agent can delete only its own rules (`source = agent`); others it can deactivate.
 - A rule marked **Locked** (toggle in the rule form) cannot be changed, armed, disarmed or deleted by the agent, nor targeted by its rules.
 - With the kill switch off, every write tool is refused and agent-sourced orders fail at placement. Read tools and notes keep working; `schedule_run` is refused.
 - Outside `MODE=live` nothing reaches the exchange: `place_order` returns the resolved quantity, notional and limit verdict as a dry run.
-- Limits are in the quote currency of each pair and are summed as plain numbers. Keep the allowlist to one quote currency.
+- The notional limit is in the quote currency of each pair. Keep the allowlist to one quote currency.
 
 Independent of the agent, a buy with a fixed quantity fails if its notional exceeds `ORDER_STAKE`. Strategy orders are exempt: they are sized by the strategy's `maxPositionQuote`.
 
@@ -152,7 +150,7 @@ The strategy engine and the MA watcher are visible in `get_overview` but cannot 
 - **Stateless HTTP, hand-written JSON-RPC.** One JSON response per POST, no sessions, no stream to keep alive. Only `initialize`, `ping` and tools are supported; move to the official SDK if resources, prompts or streaming are needed.
 - **`update_rule` requires the `updatedAt` last read**, so the agent cannot overwrite an edit you made in between.
 - **`place_order` requires a `clientOrderId`**, so a retry returns the first order instead of placing a second.
-- **Refusals are written for the agent to act on**: which limit was hit and what is left.
+- **Refusals are written for the agent to act on**: which limit was hit.
 
 ## Rollout
 

@@ -6,10 +6,7 @@ const limits: AgentConfig = {
   enabled: true,
   pairs: ['SOL-USDT'],
   maxOrderNotional: 100,
-  maxDailyNotional: 300,
   maxOpenOrders: 3,
-  maxActiveRules: 10,
-  priceBandPct: 5,
   allowMarketOrders: true,
 };
 
@@ -28,18 +25,14 @@ function build(overrides: Partial<AgentConfig> = {}, stored: Order[] = []) {
   const repository = {
     // Same filtering the real repository does, on the fields the policy uses
     findByFilters: jest.fn(async (f: any) =>
-      stored.filter(
-        (o) =>
-          (!f.status || f.status.includes(o.status)) &&
-          (f.since === undefined || o.placedAt >= f.since),
-      ),
+      stored.filter((o) => !f.status || f.status.includes(o.status)),
     ),
   };
   return new AgentPolicyService({ ...limits, ...overrides }, repository as any);
 }
 
 const past = (o: Partial<Order>): Order =>
-  order({ uid: `old-${Math.random()}`, placedAt: Date.now() - 1000, ...o });
+  order({ uid: `old-${Math.random()}`, ...o });
 
 describe('AgentPolicyService', () => {
   it('allows an order within every limit', async () => {
@@ -51,7 +44,6 @@ describe('AgentPolicyService', () => {
     ['pair allowlist', {}, order({ pair: 'BTC-USDT' }), 50, 'allowlist'],
     ['empty allowlist', { pairs: [] }, order(), 50, 'allowlist'],
     ['per-order notional', {}, order(), 100.01, 'per-order limit'],
-    ['price band', {}, order({ price: '106' }), 50, 'allowed band'],
     [
       'market orders off',
       { allowMarketOrders: false },
@@ -67,24 +59,14 @@ describe('AgentPolicyService', () => {
     },
   );
 
-  it('denies when the 24h notional would be exceeded and reports what is left', async () => {
-    const policy = build({}, [
-      past({ status: 'completed', notional: 100 }),
-      past({ status: 'pending', notional: 100 }),
-      past({ status: 'completed', notional: 60 }),
-      past({ status: 'failed', notional: 100 }), // never sent
-      past({ status: 'cancelled', notional: 100, filledQuantity: 0.1 }), // 10 filled
-      past({
-        status: 'completed',
-        notional: 100,
-        placedAt: Date.now() - 25 * 3600_000,
-      }),
-    ]);
+  it('values a sell below the market at the market price', async () => {
+    const sell = (price: string) => order({ side: 'sell', price });
 
-    expect(await policy.checkOrder(order(), 40, 100)).toContain(
-      '24h notional would be 310.00 of 300; 30.00 remaining',
+    // 2 SOL at 10 looks like 20, but would sell for about 200
+    expect(await build().checkOrder(sell('10'), 20, 100)).toContain(
+      'order notional 200.00 exceeds the per-order limit',
     );
-    expect(await policy.checkOrder(order(), 30, 100)).toBeNull();
+    expect(await build().checkOrder(sell('200'), 90, 100)).toBeNull();
   });
 
   it('denies when too many agent orders are open, not counting the order itself', async () => {

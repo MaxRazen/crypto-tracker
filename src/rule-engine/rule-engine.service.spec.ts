@@ -18,7 +18,7 @@ const switchRule = (
 ) => ({ type, context: { ruleUid } }) as RuleAction;
 
 /** Fires `firing` against the stored rules; returns their state and the logged denials. */
-async function fire(firing: Rule, stored: Rule[], maxActiveRules = 10) {
+async function fire(firing: Rule, stored: Rule[]) {
   const activity = { log: jest.fn() };
   const ruleService = {
     getAllRules: async () => stored.map((r) => ({ ...r })),
@@ -35,7 +35,7 @@ async function fire(firing: Rule, stored: Rule[], maxActiveRules = 10) {
     null,
     null,
     { emitRuleActivation: jest.fn() } as any,
-    new AgentPolicyService({ maxActiveRules } as any, null),
+    new AgentPolicyService(null, null),
     activity as any,
     { isIdleMode: false, isPlaneMode: false, isLiveMode: true },
   );
@@ -82,21 +82,10 @@ describe('RuleEngineService: rules switching other rules', () => {
     expect(res.denied).toEqual([expect.stringContaining(error)]);
   });
 
-  it('keeps chains within the active-rule cap, one switch at a time', async () => {
-    const res = await fire(
-      rule('a', { actions: [switchRule('b'), switchRule('c')] }),
-      [rule('a'), rule('b'), rule('c')],
-      1,
-    );
-    expect(res.active).toEqual(['b']);
-    expect(res.denied).toEqual([expect.stringContaining('limit is 1')]);
-  });
-
   it('does not restrict rules of the owner', async () => {
     const res = await fire(
       rule('a', { source: 'manual', actions: [switchRule('b')] }),
       [rule('b', { locked: true, source: 'manual' })],
-      0,
     );
     expect(res).toEqual({ active: ['b'], denied: [] });
   });

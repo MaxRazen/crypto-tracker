@@ -41,7 +41,6 @@
               Generate
             </button>
           </div>
-          <span v-if="isEdit" class="text-xs text-secondary">Cannot change UID when editing</span>
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-sm font-medium text-secondary">Pair</label>
@@ -72,7 +71,7 @@
         <div class="flex flex-col gap-1">
           <label class="flex items-center gap-2 text-sm font-medium text-secondary">
             <Toggle v-model="form.locked" />
-            Locked (the AI agent cannot change or delete it)
+            Locked (Agent cannot change)
           </label>
         </div>
       </div>

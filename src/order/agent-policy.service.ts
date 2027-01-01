@@ -4,8 +4,6 @@ import { OrderRepository } from './order.repository';
 import { Order } from './order.types';
 import { Rule } from '../rule/rule.types';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Server-side limits for agent-sourced orders. Called by OrderService right
  * before an order is sent, so it also covers orders that fire later from a
@@ -18,33 +16,13 @@ export class AgentPolicyService {
     private readonly orderRepository: OrderRepository,
   ) {}
 
-  // shortcut: notional is summed in each pair's quote currency, convert to one currency if the allowlist ever mixes quotes
-  async usage(excludeUid?: string) {
-    const [recent, open] = await Promise.all([
-      this.orderRepository.findByFilters({
-        source: 'agent',
-        since: Date.now() - DAY_MS,
-      }),
-      this.orderRepository.findByFilters({
-        source: 'agent',
-        status: ['new', 'pending'],
-      }),
-    ]);
-    const spent24h = recent
-      .filter((o) => o.uid !== excludeUid && o.status !== 'failed')
-      .reduce(
-        (sum, o) =>
-          sum +
-          (o.status === 'cancelled'
-            ? (o.filledQuantity ?? 0) * parseFloat(o.price) // only what filled
-            : (o.notional ?? 0)),
-        0,
-      );
-    return {
-      spent24h,
-      remaining24h: Math.max(0, this.limits.maxDailyNotional - spent24h),
-      openOrders: open.filter((o) => o.uid !== excludeUid).length,
-    };
+  /** Agent orders not finished yet, without `excludeUid`. */
+  async openOrders(excludeUid?: string): Promise<number> {
+    const open = await this.orderRepository.findByFilters({
+      source: 'agent',
+      status: ['new', 'pending'],
+    });
+    return open.filter((o) => o.uid !== excludeUid).length;
   }
 
   /**
@@ -60,16 +38,6 @@ export class AgentPolicyService {
       return `denied: activate target "${target.uid}" is not an agent rule; take it over with update_rule or set_rule_active first`;
     }
     return null;
-  }
-
-  /** Why one more agent rule may not be armed, or null. `except`: uids not to count. */
-  checkActiveRules(rules: Rule[], except: string[]): string | null {
-    const active = rules.filter(
-      (r) => r.active && r.source === 'agent' && !except.includes(r.uid),
-    ).length;
-    return active >= this.limits.maxActiveRules
-      ? `denied: ${active} agent rules are already active; limit is ${this.limits.maxActiveRules}`
-      : null;
   }
 
   /** Returns why the order is refused, or null when it is within limits. */
@@ -89,21 +57,16 @@ export class AgentPolicyService {
     if (order.type === 'market' && !l.allowMarketOrders) {
       return 'denied: market orders are disabled, use a limit order';
     }
-    if (order.type === 'limit') {
-      const deviation = Math.abs(parseFloat(order.price) / lastPrice - 1) * 100;
-      if (!(deviation <= l.priceBandPct)) {
-        return `denied: limit price ${order.price} is ${deviation.toFixed(1)}% away from last price ${lastPrice}; allowed band is ±${l.priceBandPct}%`;
-      }
+    // A sell priced below the market fills at the market, so it is valued there
+    if (order.side === 'sell') {
+      notional *= Math.max(1, lastPrice / parseFloat(order.price));
     }
     if (notional > l.maxOrderNotional) {
       return `denied: order notional ${notional.toFixed(2)} exceeds the per-order limit of ${l.maxOrderNotional}`;
     }
-    const usage = await this.usage(order.uid);
-    if (usage.openOrders >= l.maxOpenOrders) {
-      return `denied: ${usage.openOrders} agent orders are already open; limit is ${l.maxOpenOrders}`;
-    }
-    if (usage.spent24h + notional > l.maxDailyNotional) {
-      return `denied: 24h notional would be ${(usage.spent24h + notional).toFixed(2)} of ${l.maxDailyNotional}; ${usage.remaining24h.toFixed(2)} remaining`;
+    const open = await this.openOrders(order.uid);
+    if (open >= l.maxOpenOrders) {
+      return `denied: ${open} agent orders are already open; limit is ${l.maxOpenOrders}`;
     }
     return null;
   }

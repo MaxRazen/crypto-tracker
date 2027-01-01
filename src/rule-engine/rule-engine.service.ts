@@ -411,14 +411,8 @@ export class RuleEngineService implements OnModuleInit, OnModuleDestroy {
     const target = rules.find((r) => r.uid === action.context.ruleUid);
     if (!target) return `denied: ${action.type} target does not exist`;
 
-    const denied =
-      target.uid !== rule.uid &&
-      this.agentPolicy.checkRuleSwitch(action.type, target);
-    if (denied) return denied;
-
-    // The firing rule has just disarmed itself
-    return action.type === 'activate'
-      ? this.agentPolicy.checkActiveRules(rules, [rule.uid, target.uid])
-      : null;
+    return target.uid === rule.uid
+      ? null
+      : this.agentPolicy.checkRuleSwitch(action.type, target);
   }
 }

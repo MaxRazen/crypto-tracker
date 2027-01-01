@@ -147,7 +147,7 @@ const ORDER_REQUIRED = ['pair', 'side', 'type', 'quantity'];
 
 export const MCP_INSTRUCTIONS = `Crypto Tracker: review and manage trading rules and orders on a spot exchange account.
 
-Start every run with get_overview: it returns the mode, your limits and remaining budget, balances, positions, open orders, active rules, what happened since your last run, when you run next and the latest notes from you and the owner. End a run with write_note so the next run knows what you were doing.
+Start every run with get_overview: it returns the mode, your limits, balances, positions, open orders, active rules, what happened since your last run, when you run next and the latest notes from you and the owner. End a run with write_note so the next run knows what you were doing.
 
 Runs
 - You are started on a schedule set by the owner. Use schedule_run when you need to come back at a specific time, or a rule with a run_agent action to come back when the market reaches a condition. The switch that turns scheduled runs on or off belongs to the owner.
@@ -162,8 +162,8 @@ Rules
 - Locked rules are the owner's: you cannot change or delete them. A rule you create, update or activate becomes yours (source "agent") and its orders count against your limits.
 
 Orders and limits
-- The server enforces the limits shown in get_overview (pair allowlist, max notional per order and per 24h, max open orders, limit price band, kill switch). They also apply to orders placed later by your rules. Use preview_order to see the resolved quantity, notional and verdict before place_order.
-- A refusal starts with "denied:" and says which limit was hit and what is left. Do not retry a denied action unchanged.
+- The server enforces the limits shown in get_overview (pair allowlist, max notional per order, max open orders, kill switch). They also apply to orders placed later by your rules. Use preview_order to see the resolved quantity, notional and verdict before place_order.
+- A refusal starts with "denied:" and says which limit was hit. Do not retry a denied action unchanged.
 - Outside live mode (see get_overview.mode) nothing is sent to the exchange: place_order returns a dry-run result.
 - Every write needs a short, specific reason. It is logged and sent to the owner.`;
 
@@ -303,8 +303,6 @@ export class McpService {
       if (denied) errors.push(denied);
     }
 
-    const denied = rule.active && this.policy.checkActiveRules(all, [rule.uid]);
-    if (denied) errors.push(denied);
     return errors;
   }
 
@@ -329,7 +327,7 @@ export class McpService {
 
   private async overview(sinceArg: unknown) {
     const since = toMs(sinceArg) ?? Date.now() - DAY_MS;
-    const [balances, local, rules, usage, activity, notes, schedule] =
+    const [balances, local, rules, openOrders, activity, notes, schedule] =
       await Promise.all([
         // The exchange being unreachable should not hide everything else
         this.apiAccount
@@ -338,7 +336,7 @@ export class McpService {
           .catch((err) => ({ error: err.message })),
         this.apiOrders.listInternalOrders({ status: ['new', 'pending'] }),
         this.ruleService.getAllRules(),
-        this.policy.usage(),
+        this.policy.openOrders(),
         this.activity.find({
           since,
           kinds: [
@@ -365,7 +363,7 @@ export class McpService {
       ordersAreDryRun: !this.mode.isLiveMode,
       limits: {
         ...this.policy.limits,
-        ...usage,
+        openOrders,
         activeAgentRules: active.filter((r) => r.source === 'agent').length,
       },
       balances,
@@ -402,7 +400,7 @@ export class McpService {
         scope: 'read',
         readOnly: true,
         description:
-          'Call this first in every run. Mode, your limits and remaining budget, balances, open positions and orders, active rules (compact), activity since a timestamp (default: last 24h), the last 6 notes from you and the owner, your schedule and the server time.',
+          'Call this first in every run. Mode, your limits, balances, open positions and orders, active rules (compact), activity since a timestamp (default: last 24h), the last 6 notes from you and the owner, your schedule and the server time.',
         inputSchema: obj({ since: SINCE }),
         run: ({ since }) => this.overview(since),
       },
