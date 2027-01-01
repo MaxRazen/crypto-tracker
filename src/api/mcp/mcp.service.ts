@@ -16,7 +16,7 @@ import { Rule, isRuleActivationAction } from '../../rule/rule.types';
 import { OrderService } from '../../order/order.service';
 import { AgentPolicyService } from '../../order/agent-policy.service';
 import { AgentService, NOTE_MAX_LENGTH } from '../../agent/agent.service';
-import { renderPrompt } from '../../agent/prompt-template';
+import { MAX_ENTRIES, renderPrompt } from '../../agent/prompt-template';
 import orderConfig, { OrderConfig } from '../../order/order.config';
 import { ActivityService } from '../../activity/activity.service';
 import { ActivityKind } from '../../activity/activity.entity';
@@ -453,7 +453,11 @@ export class McpService {
               'local: new, pending, completed, cancelled, failed. exchange: open, closed, canceled, expired, rejected.',
           },
           since: SINCE,
-          performance: { type: 'boolean', description: 'exchange only' },
+          performance: {
+            type: 'boolean',
+            description:
+              'exchange only. Assumes a 0.1% fee per trade; profit counts only what was both bought and sold since the given time.',
+          },
         }),
         run: async ({ source, pair, status, since, performance }) => {
           if (source !== 'exchange') {
@@ -784,16 +788,24 @@ export class McpService {
         run: async () => {
           const { prompt, runTriggers, previousRunAt } =
             await this.agentService.getSettings();
+          const uses = (name: string) =>
+            new RegExp(`{{\\s*${name}:`, 'i').test(prompt);
           return {
             prompt: renderPrompt(prompt, {
               now: new Date(),
               lastRunAt: previousRunAt,
               stake: this.orderConfig.stake,
-              balances: /{{\s*balance:/i.test(prompt)
+              balances: uses('balance')
                 ? await this.apiAccount
                     .balance({})
                     .then((b) => b.assets)
                     .catch(() => null)
+                : [],
+              notes: uses('activity')
+                ? await this.agentService.listNotes(MAX_ENTRIES)
+                : [],
+              events: uses('event_log')
+                ? await this.activity.find({ limit: MAX_ENTRIES })
                 : [],
             }),
             triggeredBy: runTriggers ?? undefined,

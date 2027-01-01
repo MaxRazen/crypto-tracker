@@ -153,6 +153,15 @@
               <code>&#123;&#123;stake&#125;&#125;</code>
               – maximum per buy order in USDT (ORDER_STAKE)
             </li>
+            <li>
+              <code>&#123;&#123;activity:10&#125;&#125;</code>
+              – latest notes from the Activity panel, newest first (1–100)
+            </li>
+            <li>
+              <code>&#123;&#123;event_log:10&#125;&#125;</code>
+              – latest events, newest first (1–100): rule triggers, order updates, rule edits, agent
+              actions
+            </li>
           </ul>
         </div>
         <div class="flex justify-end mt-2">

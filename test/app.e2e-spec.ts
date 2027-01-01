@@ -417,6 +417,13 @@ describe('App (e2e)', () => {
       'n2',
       'n1',
     ]);
+    await web('patch', '/api/agent')
+      .send({ prompt: '{{activity:2}}{{event_log:1}}' })
+      .expect(200);
+    expect((await tool(token, 'get_prompt')).data.prompt).toMatch(
+      /^<activity>\n\S+Z user: edited\n\S+Z user: n5\n<\/activity><event_log>\n\S+Z \w+ by .+\n<\/event_log>$/,
+    );
+    await web('patch', '/api/agent').send({ prompt: 'Review SOL' }).expect(200);
 
     // Schedule
     expect((await tool(token, 'schedule_run', { reason })).isError).toBe(true);

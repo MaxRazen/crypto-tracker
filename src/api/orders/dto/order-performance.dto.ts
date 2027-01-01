@@ -4,7 +4,7 @@ export class OrderPerformanceDto {
   @ApiProperty({ description: 'Profit percentage (ROI)', example: 5.25 })
   profitPercent: number;
 
-  @ApiProperty({ description: 'Realized profit', example: 125.5 })
+  @ApiProperty({ description: 'Realized profit after fees', example: 125.5 })
   profit: number;
 
   @ApiProperty({
@@ -13,7 +13,7 @@ export class OrderPerformanceDto {
   })
   anticipatedProfit: number;
 
-  @ApiProperty({ description: 'Total fees paid', example: 0.5 })
+  @ApiProperty({ description: 'Estimated fees, 0.1% per trade', example: 0.5 })
   fees: number;
 
   @ApiProperty({ description: 'Total orders excluding cancelled', example: 10 })

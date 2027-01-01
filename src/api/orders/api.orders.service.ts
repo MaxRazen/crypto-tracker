@@ -14,6 +14,26 @@ import { OrderPerformanceDto } from './dto/order-performance.dto';
 
 export { OrderPerformanceDto };
 
+/** Binance order history has no fees, so assume the standard spot rate on every fill */
+const FEE_RATE = 0.001;
+
+/**
+ * Profit after fees on the volume both bought and sold. Anything sold beyond
+ * what was bought in the range has no known cost, so it is not counted.
+ */
+function matchedProfit(
+  buyVolume: number,
+  buyCost: number,
+  sellVolume: number,
+  sellCost: number,
+): { profit: number; costBasis: number } {
+  const volume = Math.min(buyVolume, sellVolume);
+  if (volume <= 0) return { profit: 0, costBasis: 0 };
+  const costBasis = (buyCost / buyVolume) * volume * (1 + FEE_RATE);
+  const proceeds = (sellCost / sellVolume) * volume * (1 - FEE_RATE);
+  return { profit: proceeds - costBasis, costBasis };
+}
+
 @Injectable()
 export class ApiOrdersService {
   private readonly logger = new Logger(ApiOrdersService.name);
@@ -111,7 +131,6 @@ export class ApiOrdersService {
     let anticipatedSellVolume = 0;
     let anticipatedSellCost = 0;
 
-    let fees = 0;
     let activeOrders = 0;
     let cancelledOrders = 0;
 
@@ -122,44 +141,30 @@ export class ApiOrdersService {
         activeOrders++;
       }
 
-      // Cancelled Orders
-      const isCancelled = ['expired', 'canceled'].includes(order.status);
-      if (isCancelled) {
+      // Cancelled Orders (may still be partially filled)
+      if (['expired', 'canceled'].includes(order.status)) {
         cancelledOrders++;
-        continue;
-      }
-
-      // Fees
-      const orderAny = order as any;
-      if (orderAny.fees && orderAny.fees.length > 0) {
-        for (const f of orderAny.fees) {
-          fees += f.cost || 0;
-        }
-      } else if (order.fee) {
-        fees += order.fee.cost || 0;
       }
 
       const filled = order.filled || 0;
       const price = order.price || 0;
       const cost = order.cost || filled * price;
 
-      const remaining = order.remaining || order.amount - filled;
+      // Only an open order with a limit price can still fill at a known price
+      const remaining =
+        isActive && price ? (order.remaining ?? order.amount - filled) : 0;
       const anticipatedVal = remaining * price;
 
       if (order.side === 'buy') {
         totalBuyVolume += filled;
         totalBuyCost += cost;
-        if (remaining > 0) {
-          anticipatedBuyVolume += remaining;
-          anticipatedBuyCost += anticipatedVal;
-        }
+        anticipatedBuyVolume += remaining;
+        anticipatedBuyCost += anticipatedVal;
       } else if (order.side === 'sell') {
         totalSellVolume += filled;
         totalSellCost += cost;
-        if (remaining > 0) {
-          anticipatedSellVolume += remaining;
-          anticipatedSellCost += anticipatedVal;
-        }
+        anticipatedSellVolume += remaining;
+        anticipatedSellCost += anticipatedVal;
       }
     }
 
@@ -167,29 +172,26 @@ export class ApiOrdersService {
     const avgSellPrice =
       totalSellVolume > 0 ? totalSellCost / totalSellVolume : 0;
 
-    // Realized Profit
-    // Cost of goods sold = avgBuyPrice * totalSellVolume
-    const costOfGoodsSold = avgBuyPrice * totalSellVolume;
-    const profit = totalSellCost - costOfGoodsSold - fees;
+    const fees = (totalBuyCost + totalSellCost) * FEE_RATE;
+
+    const { profit, costBasis } = matchedProfit(
+      totalBuyVolume,
+      totalBuyCost,
+      totalSellVolume,
+      totalSellCost,
+    );
 
     // Profit Percent (ROI on sold items)
-    const profitPercent =
-      costOfGoodsSold > 0 ? (profit / costOfGoodsSold) * 100 : 0;
+    const profitPercent = costBasis > 0 ? (profit / costBasis) * 100 : 0;
 
     // Anticipated Profit
     // We assume all open orders are executed at their limit price
-    const finalBuyVolume = totalBuyVolume + anticipatedBuyVolume;
-    const finalBuyCost = totalBuyCost + anticipatedBuyCost;
-    const finalAvgBuyPrice =
-      finalBuyVolume > 0 ? finalBuyCost / finalBuyVolume : 0;
-
-    const finalSellVolume = totalSellVolume + anticipatedSellVolume;
-    const finalSellCost = totalSellCost + anticipatedSellCost;
-
-    // Calculate anticipated profit based on final volumes
-    // We use the final average buy price as the basis for the final sell volume
-    const finalCostOfGoodsSold = finalAvgBuyPrice * finalSellVolume;
-    const anticipatedProfit = finalSellCost - finalCostOfGoodsSold - fees;
+    const { profit: anticipatedProfit } = matchedProfit(
+      totalBuyVolume + anticipatedBuyVolume,
+      totalBuyCost + anticipatedBuyCost,
+      totalSellVolume + anticipatedSellVolume,
+      totalSellCost + anticipatedSellCost,
+    );
 
     const volume = totalBuyVolume + totalSellVolume;
 

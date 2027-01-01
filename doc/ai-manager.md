@@ -43,6 +43,8 @@ An external AI agent connects to the app over MCP, reviews rules and orders, edi
    | `{{lastRun}}` | When the previous run started, ISO, UTC; `never` on the first run. Can be passed as `since` to `get_overview`, `get_activity` and `list_orders` |
    | `{{balance:USDT}}` | Free balance of the asset; `0` if there is none, `unavailable` if the exchange does not answer |
    | `{{stake}}` | `ORDER_STAKE`, the most a buy may spend, in USDT. Agent orders are also held to `AGENT_MAX_ORDER_NOTIONAL` |
+   | `{{activity:10}}` | The latest notes from the Activity panel (1–100), newest first, one `time actor: note` each, inside `<activity>` |
+   | `{{event_log:10}}` | The latest entries of the [audit trail](#audit) (1–100), newest first, one line each, inside `<event_log>`. Leaves out tool results and the previous version of an edited rule; `get_activity` returns them |
 
    A prompt with any other `{{…}}` is not saved.
 

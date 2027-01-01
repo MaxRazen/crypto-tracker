@@ -113,12 +113,12 @@
           <div class="rounded-md bg-semi-dark p-3">
             <p class="text-xs text-secondary mb-1">Volume</p>
             <p class="text-base font-semibold font-mono text-default">
-              {{ formatCost(result.performance.volume) }}
+              {{ formatAmount(result.performance.volume) }}
             </p>
           </div>
 
           <div class="rounded-md bg-semi-dark p-3">
-            <p class="text-xs text-secondary mb-1">Fees</p>
+            <p class="text-xs text-secondary mb-1">Fees (est. 0.1%)</p>
             <p class="text-base font-semibold font-mono text-default">
               {{ formatCost(result.performance.fees) }}
             </p>

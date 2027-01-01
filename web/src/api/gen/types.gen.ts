@@ -149,7 +149,7 @@ export type OrderPerformanceDto = {
    */
   profitPercent: number;
   /**
-   * Realized profit
+   * Realized profit after fees
    */
   profit: number;
   /**
@@ -157,7 +157,7 @@ export type OrderPerformanceDto = {
    */
   anticipatedProfit: number;
   /**
-   * Total fees paid
+   * Estimated fees, 0.1% per trade
    */
   fees: number;
   /**

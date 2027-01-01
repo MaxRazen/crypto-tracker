@@ -110,7 +110,7 @@ export class AgentService implements OnModuleInit, OnModuleDestroy {
       const unknown = unknownPlaceholders(patch.prompt);
       if (unknown.length) {
         throw new BadRequestException(
-          `Unknown placeholder ${unknown.join(', ')}; use {{now}}, {{lastRun}}, {{stake}} or {{balance:ASSET}}`,
+          `Unknown placeholder ${unknown.join(', ')}; use {{now}}, {{lastRun}}, {{stake}}, {{balance:ASSET}}, {{activity:1-100}} or {{event_log:1-100}}`,
         );
       }
       next.prompt = patch.prompt.trim();
