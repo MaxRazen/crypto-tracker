@@ -17,7 +17,9 @@ import type {
 import type {
   AgentNote,
   AgentRunLog,
+  AgentScope,
   AgentSettings,
+  CreatedAgentToken,
   UpdateAgentSettingsPayload,
 } from '../Agent/agent.types';
 import type {
@@ -182,6 +184,12 @@ export const api = {
     },
     runLogs(): Promise<AgentRunLog[]> {
       return request('/api/agent/run-logs');
+    },
+    createToken(name: string, scopes: AgentScope[]): Promise<CreatedAgentToken> {
+      return request('/api/auth/agent-tokens', {
+        method: 'POST',
+        body: JSON.stringify({ name, scopes }),
+      });
     },
   },
 };

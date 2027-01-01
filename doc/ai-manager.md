@@ -5,7 +5,7 @@ An external AI agent connects to the app over MCP, reviews rules and orders, edi
 ## Set up
 
 1. Set the limits in `.env` (all listed in `.env.example`) and restart. On the VPS they also have to be listed in the compose file, see [Deployment](../README.md#deployment). `AGENT_ENABLED` defaults to off, so a fresh install lets the agent read and nothing else.
-2. Mint a token with your web login. The token is shown once.
+2. Create a token under **New agent token** on the Agent page, or with your web login over the API (which also lets you choose how long it is valid). The token is shown once.
 
    ```bash
    WEB=$(curl -s localhost:3333/api/auth/login -H 'Content-Type: application/json' \

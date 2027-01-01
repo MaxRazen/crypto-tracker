@@ -174,6 +174,8 @@
           </button>
         </div>
       </form>
+
+      <AgentToken />
     </div>
   </div>
 </template>
@@ -183,6 +185,7 @@ import { onMounted, ref } from 'vue';
 import { api } from '../api/api';
 import Toggle from '../components/Toggle.vue';
 import AgentNotes from './AgentNotes.vue';
+import AgentToken from './AgentToken.vue';
 import type { AgentRunLog, AgentSettings, UpdateAgentSettingsPayload } from './agent.types';
 import { formatTime } from './format-time';
 

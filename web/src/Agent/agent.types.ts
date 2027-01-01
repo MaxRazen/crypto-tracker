@@ -27,6 +27,15 @@ export interface AgentNote {
   createdAt: number;
 }
 
+export type AgentScope = 'read' | 'rules:write' | 'orders:write';
+
+export interface CreatedAgentToken {
+  name: string;
+  expiresAt: number;
+  /** Returned once, never stored on the server */
+  token: string;
+}
+
 export interface AgentRunLog {
   id: number;
   createdAt: number;
