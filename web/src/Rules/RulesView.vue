@@ -33,7 +33,7 @@
           <span class="px-2 py-0.5 rounded bg-semi-dark text-sm font-semibold text-header"
             >{{ group.pair }}</span
           >
-          <span class="px-2 py-0.5 rounded bg-semi-dark text-sm text-secondary"
+          <span class="hidden sm:inline px-2 py-0.5 rounded bg-semi-dark text-sm text-secondary"
             >{{ group.market }}</span
           >
           <CurrentPairPrice

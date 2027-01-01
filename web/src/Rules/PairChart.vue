@@ -59,8 +59,10 @@ const MA_COLORS = ['#3987e5', '#c98500', '#d55181'];
 const { prices, status } = useWsStream();
 
 const container = ref<HTMLElement>();
-const timeframe = ref('1h');
-const layers = reactive({ rules: true, orders: true, indicators: true });
+const SETTINGS_KEY = `pair-chart:${props.pair}`;
+const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+const timeframe = ref<string>(saved.timeframe ?? '1h');
+const layers = reactive({ rules: true, orders: true, indicators: true, ...saved.layers });
 const periods = ref([7, 25, 99]);
 const loading = ref(true);
 const candlesError = ref('');
@@ -73,10 +75,10 @@ const ohlc = computed(() => {
   if (!bar) return {};
   const formatter = candles.priceFormatter();
   return {
-    Open: formatter.format(bar.open),
-    High: formatter.format(bar.high),
-    Low: formatter.format(bar.low),
-    Close: formatter.format(bar.close),
+    O: formatter.format(bar.open),
+    C: formatter.format(bar.close),
+    L: formatter.format(bar.low),
+    H: formatter.format(bar.high),
   };
 });
 
@@ -269,6 +271,9 @@ watch(timeframe, () => {
   loadCandles();
 });
 watch([layers, () => props.rules], drawOverlays);
+watch([timeframe, layers], () => {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ timeframe: timeframe.value, layers }));
+});
 watch(
   () => layers.indicators,
   (visible) => {
