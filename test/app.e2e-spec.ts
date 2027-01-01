@@ -12,6 +12,17 @@ process.env.AGENT_PAIRS = 'SOL-USDT';
 process.env.AGENT_MAX_ORDER_NOTIONAL = '100';
 process.env.ORDER_STAKE = '250';
 
+import { execFile } from 'child_process';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { promisify } from 'util';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -505,5 +516,47 @@ describe('App (e2e)', () => {
       .get('/api/agent')
       .set('Authorization', `Bearer ${token}`)
       .expect(401);
+  });
+
+  it('run-agent.sh hands the rendered prompt to the container', async () => {
+    const { token } = await mintToken(['read']);
+    await web('patch', '/api/agent')
+      .send({
+        prompt: 'Stake {{stake}}\n"$HOME" é',
+        enabled: true,
+        runAt: new Date(Date.now() + 1000).toISOString(),
+      })
+      .expect(200);
+    app.get(EventService).emitRuleTriggered({
+      rule: rule({ actions: [{ type: 'run_agent', context: {} }] }) as any,
+      evaluations: [],
+      price: 89,
+      timestamp: 1,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+
+    await app.listen(0, '127.0.0.1');
+    const dir = mkdtempSync(join(tmpdir(), 'run-agent-'));
+    try {
+      copyFileSync(
+        join(__dirname, '../scripts/run-agent.sh'),
+        join(dir, 'run-agent.sh'),
+      );
+      writeFileSync(
+        join(dir, '.env'),
+        `CRYPTO_TRACKER_URL=http://127.0.0.1:${app.getHttpServer().address().port}\nCRYPTO_TRACKER_TOKEN=${token}\nAGENT_IMAGE=image\n`,
+      );
+      writeFileSync(join(dir, 'docker'), '#!/bin/sh\ncat > stdin\n', {
+        mode: 0o755,
+      });
+      await promisify(execFile)('bash', [join(dir, 'run-agent.sh')], {
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+      });
+      const stdin = readFileSync(join(dir, 'stdin'), 'utf8');
+      expect(stdin).toContain('\n\nStake 250\n"$HOME" é\n\ntriggeredBy: [');
+      expect(stdin).toContain('"ruleUid":"r1"');
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });

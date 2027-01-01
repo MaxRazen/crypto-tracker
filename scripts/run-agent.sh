@@ -19,21 +19,33 @@ image=$(env_value AGENT_IMAGE)
 }
 
 # The token goes through --config to stay out of the process list
-api() {
-  curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -X POST \
+post() {
+  curl -sS --max-time 30 -X POST \
     --config <(printf 'header = "Authorization: Bearer %s"\n' "$token") \
     "$@"
 }
+api() { post -o /dev/null -w '%{http_code}' "$@"; }
 
 code=$(api "$url/api/agent/runs/claim")
 [[ $code == 204 ]] && exit 0
 [[ $code == 200 ]] || { echo "run-agent: claim answered HTTP $code" >&2; exit 1; }
 
-output=$(timeout -k 1m 30m docker run --rm --init --pull=always --env-file .env \
+# Only after the claim: that is what sets triggeredBy and {{lastRun}}
+prompt=$(post --fail -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_prompt"}}' "$url/mcp" |
+  jq -er '.result | select(.isError | not) | .content[0].text | fromjson
+    | "This is what get_prompt on the crypto-tracker MCP server returned; do not call it again. Follow these instructions.\n\n"
+      + .prompt
+      + (if .triggeredBy then "\n\ntriggeredBy: " + (.triggeredBy | tojson) else "" end)') || {
+  echo "run-agent: could not load the prompt, leaving it to the agent" >&2
+  prompt="Call get_prompt on the crypto-tracker MCP server and follow the instructions it returns."
+}
+
+# The prompt goes through stdin: it can be too long for an argument, and it may hold balances
+output=$(timeout -k 1m 30m docker run --rm -i --init --pull=always --env-file .env \
   -v "$PWD/crypto.config.toml:/home/codex/.codex/crypto.config.toml:ro" "$image" \
-  codex exec --skip-git-repo-check --profile crypto \
-  "Call get_prompt on the crypto-tracker MCP server and follow the instructions it returns." \
-  2>&1 9>&-)
+  codex exec --skip-git-repo-check --profile crypto - \
+  <<< "$prompt" 2>&1 9>&-)
 status=$?
 # Success is reported too, so the backend knows the run is over; its output is not needed
 ((status == 0)) && output=

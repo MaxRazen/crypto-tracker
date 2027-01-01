@@ -74,7 +74,7 @@ Only the WebUI can switch scheduled runs on or off. Off by default. What was mis
 
 Install the runner on the host, next to the `.env` of the codex-runner image:
 
-1. Copy `scripts/run-agent.sh` into that directory.
+1. Copy `scripts/run-agent.sh` into that directory. It needs `curl` and `jq` on the host.
 2. Add to `.env`:
 
    ```
@@ -97,7 +97,7 @@ Install the runner on the host, next to the `.env` of the codex-runner image:
    * * * * * /opt/agent/run-agent.sh
    ```
 
-Every minute the script calls `POST /api/agent/runs/claim`. On `200` it starts the container, which reads the prompt with `get_prompt`. Runs never overlap and are stopped after 30 minutes. The script reports the end of every run; without that report the backend takes a run to be in progress for 31 minutes. After an update of `scripts/run-agent.sh`, copy it to the host again. If the container does not start or exits with an error, its output appears under **Failed runs**. A failed run is not repeated until the next scheduled time.
+Every minute the script calls `POST /api/agent/runs/claim`. On `200` it calls `get_prompt` itself and starts the container with the result as the agent's first message. If that fails (for example, `jq` is missing), the agent is told to call `get_prompt`, as a client without the script does. Runs never overlap and are stopped after 30 minutes. The script reports the end of every run; without that report the backend takes a run to be in progress for 31 minutes. After an update of `scripts/run-agent.sh`, copy it to the host again. If the container does not start or exits with an error, its output appears under **Failed runs**. A failed run is not repeated until the next scheduled time.
 
 On the Agent page, "waiting for runner" next to a time means it is due but not picked up: the script is not running, or a previous run is still in progress.
 
