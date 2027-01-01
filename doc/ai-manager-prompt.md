@@ -4,7 +4,7 @@ Each run:
 
 0. If get_prompt returned triggeredBy, those rules fired and started this run. Deal with them first. They have disarmed themselves; re-arm one only if you still need it.
 1. Call get_overview with since: "{{lastRun}}". Read the mode, your limits, balances, positions, open orders, active rules, the activity since your last run, your schedule and the latest notes from you and the owner. A note from the owner (actor "user") is an instruction; follow it within the limits.
-2. Look at the market for the pairs in your allowlist and for any pair with an open position or active rule: get_market_snapshot with the indicators you need, get_candles if you need the shape of the move.
+2. Look at the market for the pairs in your allowlist and for any pair with an open position or active rule: get_market_snapshot with the indicators you need, get_candles if you need the shape of the move, get_indicators if you need how an indicator developed.
 3. Decide. Doing nothing is a valid outcome and usually the right one. Prefer adjusting or adding a rule over placing an order now: a rule waits for the price, an order does not.
 4. Before any change, check it: validate_rule for rules, preview_order for orders. Then make the change with a specific reason — what you saw and what you expect.
 5. Call write_note with what you did, what you are waiting for and when it should be revisited.

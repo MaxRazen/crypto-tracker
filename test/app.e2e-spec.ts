@@ -290,6 +290,24 @@ describe('App (e2e)', () => {
         })
       ).data.candles,
     ).toHaveLength(5);
+    const indicators = (args: object) =>
+      tool(token, 'get_indicators', {
+        pair: 'SOL-USDT',
+        timeframe: '1h',
+        ...args,
+      });
+    expect(
+      (await indicators({ indicators: ['sma(10)', 'ma(60)'], limit: 2 })).data,
+    ).toEqual({
+      columns: ['timestamp', 'sma(10)', 'ma(60)'],
+      rows: [
+        [58 * 3_600_000, 100, null],
+        [59 * 3_600_000, 100, 100],
+      ],
+    });
+    expect((await indicators({ indicators: ['macd(9)'] })).data).toContain(
+      'name(period)',
+    );
 
     // Orders: nothing is placed outside live mode, but the limits already answer
     const order = {

@@ -56,34 +56,42 @@ export class IndicatorService {
    * Returns the most recent computed value, or null if insufficient data.
    */
   calculate(type: string, candles: Candle[]): number | null {
+    return this.calculateSeries(type, candles).at(-1) ?? null;
+  }
+
+  /**
+   * All computed values, oldest first. Shorter than the input by the
+   * indicator's warm-up: the last value belongs to the last candle.
+   */
+  calculateSeries(type: string, candles: Candle[]): number[] {
     const { name, params } = this.parseActivatorType(type);
-    if (name === 'price') return null;
+    if (name === 'price') return [];
 
     const talibName = TALIB_NAME_MAP[name];
     if (!talibName) {
       this.logger.warn(`Unknown indicator: ${name}`);
-      return null;
+      return [];
     }
 
     const closes = candles.map((c) => c.close);
-    if (closes.length === 0) return null;
+    if (closes.length === 0) return [];
 
     try {
       return this.executeTalib(talibName, closes, params);
     } catch (err) {
       this.logger.warn(`Failed to calculate ${type}: ${err.message}`);
-      return null;
+      return [];
     }
   }
 
   /**
-   * Execute a TA-Lib function and return the last output value.
+   * Execute a TA-Lib function and return its output values.
    */
   private executeTalib(
     talibName: string,
     prices: number[],
     params: Record<string, number>,
-  ): number | null {
+  ): number[] {
     const execParams: Record<string, any> = {
       name: talibName,
       startIdx: 0,
@@ -96,9 +104,6 @@ export class IndicatorService {
     }
 
     const result = talib.execute(execParams);
-    const values: number[] | undefined = result?.result?.outReal;
-
-    if (!values || values.length === 0) return null;
-    return values[values.length - 1];
+    return result?.result?.outReal ?? [];
   }
 }

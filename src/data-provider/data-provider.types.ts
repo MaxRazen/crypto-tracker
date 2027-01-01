@@ -40,6 +40,14 @@ export const TALIB_NAME_MAP: Record<string, string> = {
   kama: 'KAMA',
 };
 
+/** True for name(period) with a known name, e.g. 'rsi(14)'. */
+export function isIndicatorType(type: unknown): type is string {
+  const match = /^(\w+)\((\d+)\)$/.exec(String(type ?? ''));
+  return (
+    !!match && match[1].toLowerCase() in TALIB_NAME_MAP && Number(match[2]) >= 2
+  );
+}
+
 /** Binance kline intervals. */
 export const TIMEFRAMES = [
   '1m',

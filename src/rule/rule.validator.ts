@@ -1,6 +1,7 @@
 import {
   TALIB_NAME_MAP,
   TIMEFRAMES,
+  isIndicatorType,
 } from '../data-provider/data-provider.types';
 import { Rule } from './rule.types';
 
@@ -31,13 +32,7 @@ export function validateRule(rule: Partial<Rule>): string[] {
   } else {
     rule.activators.forEach((a, i) => {
       const at = `activators[${i}]`;
-      const indicator = /^(\w+)\((\d+)\)$/.exec(a?.type ?? '');
-      const knownType =
-        a?.type === 'price' ||
-        (indicator &&
-          indicator[1].toLowerCase() in TALIB_NAME_MAP &&
-          Number(indicator[2]) >= 2);
-      if (!knownType) {
+      if (a?.type !== 'price' && !isIndicatorType(a?.type)) {
         errors.push(
           `${at}.type must be "price" or name(period) with name in ${Object.keys(TALIB_NAME_MAP).join(', ')}, e.g. rsi(14)`,
         );

@@ -570,6 +570,47 @@ export class McpService {
         },
       },
       {
+        name: 'get_indicators',
+        scope: 'read',
+        readOnly: true,
+        description:
+          'History of up to 10 indicators for one pair and timeframe, oldest first, as compact rows on closed candles (timestamps match get_candles). Use it for trends and crossings; get_market_snapshot has the current values only. null: not enough candles for that period. limit is the number of rows, up to 500 (default 100).',
+        inputSchema: obj(
+          {
+            pair: PAIR,
+            timeframe: { enum: TIMEFRAMES },
+            indicators: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 10,
+              items: str(
+                'name(period), name one of sma, ma (same as sma), ema, rsi, wma, dema, tema, trima, kama — e.g. "sma(25)"',
+              ),
+            },
+            limit: { type: 'number', minimum: 1, maximum: 500 },
+          },
+          ['pair', 'timeframe', 'indicators'],
+        ),
+        run: async ({ pair, timeframe, indicators, limit }) => {
+          if (
+            !Array.isArray(indicators) ||
+            !indicators.length ||
+            indicators.length > 10
+          ) {
+            throw new BadRequestException('indicators must be 1-10 items');
+          }
+          const rows = await this.market.indicatorSeries(
+            pair,
+            indicators,
+            timeframe,
+          );
+          return {
+            columns: ['timestamp', ...indicators],
+            rows: rows.slice(-Math.min(Math.max(Number(limit) || 100, 1), 500)),
+          };
+        },
+      },
+      {
         name: 'get_activity',
         scope: 'read',
         readOnly: true,

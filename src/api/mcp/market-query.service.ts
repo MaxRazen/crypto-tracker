@@ -3,13 +3,16 @@ import { ExchangeService } from '../../exchange/exchange.service';
 import { IndicatorService } from '../../data-provider/indicator.service';
 import {
   Candle,
+  TALIB_NAME_MAP,
   TIMEFRAMES,
+  isIndicatorType,
   pairToCcxtSymbol,
 } from '../../data-provider/data-provider.types';
 import { RuleActivator } from '../../rule/rule.types';
 
 const TTL_MS = 10_000;
-const CANDLES = 500;
+// Binance's maximum per request: leaves warm-up room for long indicator periods
+const CANDLES = 1000;
 
 /**
  * Read-only market data for the agent, straight from the real market's REST API
@@ -93,6 +96,33 @@ export class MarketQueryService {
       type,
       candles.filter((c) => c.isClosed),
     );
+  }
+
+  /**
+   * One row per closed candle, oldest first: [timestamp, ...value of each type].
+   * null where there is not enough history for the indicator.
+   */
+  async indicatorSeries(
+    pair: string,
+    types: string[],
+    timeframe: string,
+  ): Promise<(number | null)[][]> {
+    const unknown = types.filter((t) => !isIndicatorType(t));
+    if (unknown.length) {
+      throw new BadRequestException(
+        `indicator must be name(period) with name in ${Object.keys(TALIB_NAME_MAP).join(', ')} and period at least 2, e.g. sma(25) (got ${JSON.stringify(unknown)})`,
+      );
+    }
+    const candles = (await this.candles(pair, timeframe)).filter(
+      (c) => c.isClosed,
+    );
+    const series = types.map((t) =>
+      this.indicatorService.calculateSeries(t, candles),
+    );
+    return candles.map((c, i) => [
+      c.timestamp,
+      ...series.map((s) => s[i - (candles.length - s.length)] ?? null),
+    ]);
   }
 
   /** Would each activator match right now? */

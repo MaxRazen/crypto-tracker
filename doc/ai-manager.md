@@ -137,7 +137,7 @@ Definitions and descriptions are in `src/api/mcp/mcp.service.ts`; the agent gets
 
 | Scope | Tools |
 |-------|-------|
-| `read` | `get_prompt`, `get_overview`, `list_rules`, `get_rule`, `list_orders`, `get_market_snapshot`, `get_candles`, `get_activity`, `validate_rule`, `preview_order`, `write_note`, `schedule_run` |
+| `read` | `get_prompt`, `get_overview`, `list_rules`, `get_rule`, `list_orders`, `get_market_snapshot`, `get_candles`, `get_indicators`, `get_activity`, `validate_rule`, `preview_order`, `write_note`, `schedule_run` |
 | `rules:write` | `create_rule`, `update_rule`, `set_rule_active`, `delete_rule` |
 | `orders:write` | `place_order`, `cancel_order` |
 
